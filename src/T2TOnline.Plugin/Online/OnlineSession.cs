@@ -56,6 +56,7 @@ namespace T2TOnline.Plugin.Online;
 /// </remarks>
 internal sealed partial class OnlineSession
 {
+    private static readonly bool DirectOnly = true;
     private const int MaxFriends = 3;
     private const int MaxLobbyMembers = MaxFriends + 1;
     private const int HoldsLoggedIndividually = 40;
@@ -100,6 +101,10 @@ internal sealed partial class OnlineSession
     private readonly Dictionary<ulong, Refusals> _refusals = new();
     private readonly SteamLobbyLink _link = new(ModLog.SteamInfo, ModLog.SteamWarn);
     private readonly SteamSessionWatch _sessions = new();
+    private DirectNetwork? _direct;
+    private System.Threading.Tasks.Task? _directConnect;
+    private bool _directCreated;
+    private bool _directEntered;
     private readonly Dictionary<ulong, TimeSpan> _linkBrokeAt = new();
     private readonly SampleWindow _soloHoldErrorMs = new();
     private readonly SteamMessageHandler _hostRealtime;
@@ -273,7 +278,11 @@ internal sealed partial class OnlineSession
 
     private long Now => _clock.Elapsed.Ticks / (TimeSpan.TicksPerMillisecond / 1000);
 
-    private bool InLobby => _link.Active;
+    private bool InLobby => DirectOnly ? _direct?.Active == true : _link.Active;
+
+    private ulong LobbyId => DirectOnly ? (_direct?.Active == true ? 1UL : 0UL) : _link.Id;
+
+    private ulong[] LobbyMembers => DirectOnly ? _direct?.Members ?? Array.Empty<ulong>() : _link.Members;
 
     /// <summary>F7: join a friend's lobby or host one; leave if already in one.</summary>
     public void Toggle() => Guarded("F7", ToggleCore);
@@ -442,7 +451,7 @@ internal sealed partial class OnlineSession
             return;
         }
 
-        if (_host == null || _link.Id == 0)
+        if (_host == null || LobbyId == 0)
         {
             ModLog.Warn($"Online: {SoloKey} is the one-PC test. Press Shift+F7 first to host (it creates a lobby), then {SoloKey}.");
             return;
@@ -520,7 +529,7 @@ internal sealed partial class OnlineSession
 
         try
         {
-            if (!SteamRuntime.BindingsReady)
+            if (!DirectOnly && !SteamRuntime.BindingsReady)
             {
                 // A native call failed, so every Steam call returns its failure value from now on: nothing would leave or
                 // arrive, and the session would only decay into timeouts. Said once, with Steam's failure.
@@ -537,7 +546,7 @@ internal sealed partial class OnlineSession
                 return;
             }
 
-            if (LeaveDirectLink())
+            if (!DirectOnly && LeaveDirectLink())
             {
                 return; // D133: the link to the host went direct (OnlineSession.Privacy.cs)
             }
@@ -552,15 +561,22 @@ internal sealed partial class OnlineSession
             }
 
             long now = Now;
-            PollIceProbe(); // DevTools only: Steam's own ICE line for the session's first connection (OnlineSession.IceProbe.cs)
-            ReportRelay(elapsed);
-            _link.PollAbandoned();
-            PollLobby(elapsed);
-            PollLobbyRejoin(elapsed);
+            if (DirectOnly)
+            {
+                PollDirect();
+            }
+            else
+            {
+                PollIceProbe(); // DevTools only: Steam's own ICE line for the session's first connection (OnlineSession.IceProbe.cs)
+                ReportRelay(elapsed);
+                _link.PollAbandoned();
+                PollLobby(elapsed);
+                PollLobbyRejoin(elapsed);
+            }
             EndSimulatedDrop(elapsed);
             WatchLocalPad(elapsed);
             ExpireParked(elapsed);
-            if (_link.Id != 0 && elapsed >= _nextMemberPoll)
+            if (LobbyId != 0 && elapsed >= _nextMemberPoll)
             {
                 _nextMemberPoll = elapsed + MemberPollInterval;
                 PollMembers();
@@ -593,19 +609,25 @@ internal sealed partial class OnlineSession
             UpdateMySettings(); // a friend's My Settings on the host's pause menu (OnlineSession.MySettings.cs)
             UpdateFollowQuestion(now); // a friend whose game couldn't load the host's match is asked what to do (OnlineSession.FollowQuestion.cs)
             UpdateLanguage(now); // the game's language, followed (OnlineSession.Language.cs)
-            OwnName.Tick(); // this PC's own Steam name for the log's cleaner: now, then every 30 s (Diagnostics/OwnName.cs)
-            WatchSessions(elapsed);
-            CheckHostClosed(elapsed);
+            if (!DirectOnly)
+            {
+                OwnName.Tick(); // this PC's own Steam name for the log's cleaner: now, then every 30 s (Diagnostics/OwnName.cs)
+                WatchSessions(elapsed);
+                CheckHostClosed(elapsed);
+            }
             RelayJoins();
             _relay.Update();
             _campaign.Update(now);
             UpdateAchievements();
             PublishPlayers();
-            PollGames(elapsed);
-            NativeLobby.AvatarCache.Update();
-            PollSteamJoins(elapsed);
-            SayNewInvites(elapsed);
-            UpdatePresence();
+            if (!DirectOnly)
+            {
+                PollGames(elapsed);
+                NativeLobby.AvatarCache.Update();
+                PollSteamJoins(elapsed);
+                SayNewInvites(elapsed);
+                UpdatePresence();
+            }
             SyncPadDevice();
             UpdatePromptNames(elapsed);
             ReportInput();
@@ -718,6 +740,15 @@ internal sealed partial class OnlineSession
     /// <summary>Waits for the game to start Steam (up to 30 s), then reports its state and starts relay access.</summary>
     private void TryStart(TimeSpan elapsed)
     {
+        if (DirectOnly)
+        {
+            _started = true;
+            _startedAt = elapsed;
+            _self = 1;
+            ModLog.Info($"Direct online: ready on TCP port {ModSettings.DirectPort}; protocol {ProtocolInfo.Version}, game build {_buildHex}. Steam is not used.");
+            return;
+        }
+
         if (elapsed < _nextStartTry)
         {
             return;
@@ -1089,13 +1120,18 @@ internal sealed partial class OnlineSession
     private void PublishPlayers()
     {
         int players = 1 + _pads.Count + _parked.Count;
-        if (_host == null || _link.Id == 0 || players == _playersPublished)
+        if (_host == null || LobbyId == 0 || players == _playersPublished)
         {
             return;
         }
 
         bool first = _playersPublished < 0;
         _playersPublished = players;
+        if (DirectOnly)
+        {
+            return;
+        }
+
         if (!SteamLobbies.SetLobbyData(_link.Id, PlayersKey, players.ToString(CultureInfo.InvariantCulture)) && first)
         {
             ModLog.Info($"Online: Steam didn't take the player count for lobby {Tags.Lobby(_link.Id)} (we may not own it any more); friends' Join lists won't show it.");
@@ -1113,11 +1149,16 @@ internal sealed partial class OnlineSession
 
     private void StartHosting()
     {
-        ulong lobby = _link.Id;
+        ulong lobby = LobbyId;
         NewLogTagKey(); // this hosting session's log tags (OnlineSession.LogTags.cs)
-        PublishLobbyData();
-        DiscardQueued(shifted: false);
-        var transport = new RetryingTransport(new SteamSessionTransport(_self, shiftMessagesToSelf: true, _sessions));
+        if (!DirectOnly)
+        {
+            PublishLobbyData();
+            DiscardQueued(shifted: false);
+        }
+
+        ISessionTransport inner = DirectOnly ? _direct! : new SteamSessionTransport(_self, shiftMessagesToSelf: true, _sessions);
+        var transport = new RetryingTransport(inner);
         _hostTransport = transport;
         ulong hosting = HostSession.NewHostingSession(); // in every welcome, and the progress batches' session (D34)
         _campaign.HostingSession = hosting;
@@ -1130,7 +1171,9 @@ internal sealed partial class OnlineSession
         _campaign.QueuedBytesSource = transport.QueuedBytes;
         PollMembers();
         InstallInputHook();
-        ModLog.Info($"Online: hosting {HostedLobbyKind()} {Tags.Lobby(lobby)} (created after {_link.Polls} polls via {_link.Path}). " +
+        ModLog.Info(DirectOnly
+            ? $"Direct online: hosting on TCP port {ModSettings.DirectPort}; clients join this PC's IP."
+            : $"Online: hosting {HostedLobbyKind()} {Tags.Lobby(lobby)} (created after {_link.Polls} polls via {_link.Path}). " +
             (_link.IsPrivate ? TourLobbyNote : (ModSettings.DevTools
                 ? $"Friends with T2T Online {_identity.ModVersion} join from Online > Join Lobby (or F7, Join Game on you in Steam, or your invite); {SoloKey} runs the one-PC test; F7 again ends the session."
                 : $"Friends with T2T Online {_identity.ModVersion} join from Online > Join Lobby (or Join Game on you in Steam, or your invite); {LeaveWay} ends the session.")));
@@ -1280,6 +1323,16 @@ internal sealed partial class OnlineSession
 
     private void PollMembers()
     {
+        if (DirectOnly)
+        {
+            if (_host != null)
+            {
+                _host.SetMembers(LobbyMembers);
+            }
+
+            return;
+        }
+
         // Out of the lobby ourselves, the members we knew stay and the session goes on (a friend's times out and rejoins
         // by itself) while the link asks to be let back in.
         if (!_link.RefreshMembers(_self, _clock.Elapsed, hosting: _host != null, _host != null ? string.Empty : HostTag()))
@@ -1361,6 +1414,45 @@ internal sealed partial class OnlineSession
 
     private void Drain(long now)
     {
+        if (DirectOnly)
+        {
+            _drainNow = now;
+            if (_host != null)
+            {
+                _direct?.Drain(Channel.Realtime, (sender, _, payload) =>
+                {
+                    HostReceive(sender, Channel.Realtime, payload, now);
+                    return true;
+                }, SessionTiming.RealtimeMessagesPerDrain);
+                _direct?.Drain(Channel.Events, (sender, _, payload) =>
+                {
+                    HostReceive(sender, Channel.Events, payload, now);
+                    return true;
+                }, SessionTiming.EventMessagesPerDrain);
+            }
+
+            if (_friend != null)
+            {
+                _direct?.Drain(Channel.Realtime, (sender, _, payload) =>
+                {
+                    _friend.Receive(sender, Channel.Realtime, payload, now);
+                    return true;
+                }, SessionTiming.RealtimeMessagesPerDrain);
+                _direct?.Drain(Channel.Events, (sender, _, payload) =>
+                {
+                    _friend.Receive(sender, Channel.Events, payload, now);
+                    return true;
+                }, SessionTiming.EventMessagesPerDrain);
+                _direct?.Drain(Channel.Bulk, (sender, _, payload) =>
+                {
+                    _friend.Receive(sender, Channel.Bulk, payload, now);
+                    return true;
+                }, SessionTiming.BulkMessagesPerDrain);
+            }
+
+            return;
+        }
+
         if (_host != null)
         {
             DrainHostRealtime(now);
@@ -1464,7 +1556,7 @@ internal sealed partial class OnlineSession
         }
 
         _inbound.Read(sender, payload.Length); // the 10 s inbound line's "read here" (OnlineSession.Admission.cs)
-        if (_link.Id != 0 && Array.IndexOf(_link.Members, sender) < 0 && _clock.Elapsed - _lastMemberRefresh >= TimeSpan.FromMilliseconds(100))
+        if (LobbyId != 0 && Array.IndexOf(LobbyMembers, sender) < 0 && _clock.Elapsed - _lastMemberRefresh >= TimeSpan.FromMilliseconds(100))
         {
             _lastMemberRefresh = _clock.Elapsed;
             PollMembers();
@@ -1670,7 +1762,7 @@ internal sealed partial class OnlineSession
         // Only the host's Steam friends get a seat (a friends-only lobby can still be entered by its id, or through a
         // friend of a friend). When Steam can't tell, they're refused too (D134). Only the one-PC test's own friend
         // (this same account) is exempt, also while the test runs.
-        if (e.SteamId != _self)
+        if (!DirectOnly && e.SteamId != _self)
         {
             FriendCheckResult friendship = CheckFriend(e.SteamId, out string friendProblem);
             RejectReason refusal = FriendCheck.HostRefusal(friendship);
@@ -1901,8 +1993,15 @@ internal sealed partial class OnlineSession
 
     private void StartFriendSession(ulong host)
     {
-        _friendTransport = new SteamSessionTransport(_self, shiftMessagesToSelf: false, _sessions) { Cut = (_friendTransport?.Cut ?? false) || _tourHoldHello };
-        _friendRetrying = new RetryingTransport(_friendTransport);
+        if (DirectOnly)
+        {
+            _friendRetrying = new RetryingTransport(_direct!);
+        }
+        else
+        {
+            _friendTransport = new SteamSessionTransport(_self, shiftMessagesToSelf: false, _sessions) { Cut = (_friendTransport?.Cut ?? false) || _tourHoldHello };
+            _friendRetrying = new RetryingTransport(_friendTransport);
+        }
         (InputKind input, byte device) = FriendInput();
         _friend = new FriendSession(_identity, host, input, device, _friendRetrying)
         {
@@ -1929,7 +2028,7 @@ internal sealed partial class OnlineSession
     /// </summary>
     private bool CanRejoin()
     {
-        if (_friend == null || _link.Id == 0 || Campaign.SaveBackups.BlocksSessions(out _))
+        if (_friend == null || LobbyId == 0 || Campaign.SaveBackups.BlocksSessions(out _))
         {
             return false;
         }
@@ -2336,7 +2435,21 @@ internal sealed partial class OnlineSession
         _parked.Clear();
         Step("the team's remembered sides", () => EndTeamSeats("hosting stopped")); // as before the run's start (OnlineSession.TeamSeats.cs)
         _boundActions.Clear(); // it holds their controllers; only the panel's Controller tab would have let them go
-        Step("leaving the lobby", () => _link.Leave(reason));
+        if (DirectOnly)
+        {
+            Step("closing the direct network", () =>
+            {
+                _direct?.Dispose();
+                _direct = null;
+            });
+            _directConnect = null;
+            _directCreated = false;
+            _directEntered = false;
+        }
+        else
+        {
+            Step("leaving the lobby", () => _link.Leave(reason));
+        }
         Step("forgetting the lobby", ForgetLobby);
         Step("the log tags", EndLogTags);
         Step("Steam's debug output", EndIceProbe);

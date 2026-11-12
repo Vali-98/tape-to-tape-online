@@ -1,6 +1,7 @@
 #if HAS_INTEROP
 using System;
 using System.Collections.Generic;
+using T2TOnline.Core.Diagnostics;
 using T2TOnline.Core.Input;
 using T2TOnline.Core.Lobby;
 using T2TOnline.Core.Session;
@@ -32,7 +33,7 @@ internal sealed partial class OnlineSession
     /// <summary>A board's id as the session has it.</summary>
     private ulong FromBoardId(ulong boardId) => boardId == SoloSeatId ? _self : boardId;
 
-    private string BoardNameOf(ulong boardId) => DisplayNameOf(FromBoardId(boardId));
+    private string BoardNameOf(ulong boardId) => SafeText.Clean(DisplayNameOf(FromBoardId(boardId)) + " (Remote)", 32);
 
     /// <summary>Someone the board doesn't count as arriving: refused, or just said goodbye while Steam's list still names them.</summary>
     private bool BoardRefused(ulong boardId)

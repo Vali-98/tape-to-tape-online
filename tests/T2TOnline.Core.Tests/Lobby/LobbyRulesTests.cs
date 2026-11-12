@@ -257,11 +257,11 @@ public class LobbyRulesTests
     private static readonly (B, string, LobbyAction) LeaveIt = (B.Back, LobbyWords.LeaveLobby.Key, LobbyAction.Back);
 
     [Fact]
-    public void A_host_on_an_empty_seat_invites()
+    public void A_host_on_an_empty_seat_has_only_game_controls()
     {
         LobbyState state = Host();
         (B, string, LobbyAction) start = (B.Start, LobbyTerms.NewRun, LobbyAction.Start);
-        Assert.Equal(new[] { (B.Confirm, LobbyWords.Invite.Key, LobbyAction.OpenInvitePanel), InviteAnywhere, ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
+        Assert.Equal(new[] { ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
     }
 
     [Fact]
@@ -271,10 +271,10 @@ public class LobbyRulesTests
         (B, string, LobbyAction) start = (B.Start, LobbyTerms.NewRun, LobbyAction.Start);
         (B, string, LobbyAction) profile = (B.Special, LobbyWords.SteamProfile.Key, LobbyAction.OpenProfile);
         (B, string, LobbyAction) remove = (B.LeftTrigger, LobbyWords.Remove.Key, LobbyAction.Remove);
-        Assert.Equal(new[] { profile, remove, InviteAnywhere, ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
+        Assert.Equal(new[] { profile, remove, ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
 
         // The overlay off: no profile prompt, and nothing moves to take its place.
-        Assert.Equal(new[] { remove, InviteAnywhere, ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state, overlay: false)));
+        Assert.Equal(new[] { remove, ModeLeft, ModeRight, start, Settings, CloseIt }, Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state, overlay: false)));
     }
 
     [Fact]
@@ -453,7 +453,7 @@ public class LobbyRulesTests
     }
 
     [Fact]
-    public void The_hosts_column_runs_mode_save_invite_start_and_stops_at_its_ends()
+    public void The_hosts_column_runs_mode_save_start_and_stops_at_its_ends()
     {
         LobbyState state = Host();
         LobbyFocus at = new(K.ModeRow);
@@ -461,19 +461,17 @@ public class LobbyRulesTests
         at = LobbyRules.Move(at, LobbyDirection.Down, state);
         Assert.Equal(new LobbyFocus(K.SaveRow), at);
         at = LobbyRules.Move(at, LobbyDirection.Down, state);
-        Assert.Equal(new LobbyFocus(K.InviteRow), at);
-        at = LobbyRules.Move(at, LobbyDirection.Down, state);
         Assert.Equal(new LobbyFocus(K.StartRow), at);
         Assert.Equal(at, LobbyRules.Move(at, LobbyDirection.Down, state));
         Assert.Equal(at, LobbyRules.Move(at, LobbyDirection.Left, state));
-        Assert.Equal(new LobbyFocus(K.InviteRow), LobbyRules.Move(at, LobbyDirection.Up, state));
+        Assert.Equal(new LobbyFocus(K.SaveRow), LobbyRules.Move(at, LobbyDirection.Up, state));
     }
 
     [Fact]
     public void Quick_game_has_no_save_row_and_a_full_lobby_no_invite_row()
     {
         LobbyState quick = Host(mode: LobbyMode.QuickGame);
-        Assert.Equal(new LobbyFocus(K.InviteRow), LobbyRules.Move(new LobbyFocus(K.ModeRow), LobbyDirection.Down, quick));
+        Assert.Equal(new LobbyFocus(K.StartRow), LobbyRules.Move(new LobbyFocus(K.ModeRow), LobbyDirection.Down, quick));
 
         LobbyState full = Host(friends: 2, capacity: 3);
         Assert.Equal(new LobbyFocus(K.StartRow), LobbyRules.Move(new LobbyFocus(K.SaveRow), LobbyDirection.Down, full));
@@ -493,7 +491,7 @@ public class LobbyRulesTests
         Assert.Equal(new LobbyFocus(K.ModeRow), LobbyRules.Repair(new LobbyFocus(K.SaveRow), Host(mode: LobbyMode.QuickGame)));
         Assert.Equal(new LobbyFocus(K.SaveRow), LobbyRules.Repair(new LobbyFocus(K.SaveRow), Host()));
         Assert.Equal(new LobbyFocus(K.StartRow), LobbyRules.Repair(new LobbyFocus(K.InviteRow), Host(friends: 2, capacity: 3)));
-        Assert.Equal(new LobbyFocus(K.InviteRow), LobbyRules.Repair(new LobbyFocus(K.InviteRow), Host()));
+        Assert.Equal(new LobbyFocus(K.StartRow), LobbyRules.Repair(new LobbyFocus(K.InviteRow), Host()));
         Assert.Equal(new LobbyFocus(K.Seat, 1), LobbyRules.Repair(new LobbyFocus(K.Seat, 99), Host()));
 
         // A friend's focus on a card that emptied: their own card.
@@ -648,16 +646,15 @@ public class LobbyRulesTests
     }
 
     [Fact]
-    public void An_invited_seat_doesnt_stop_the_host_asking_someone_else()
+    public void Invited_seats_expose_no_legacy_invite_controls()
     {
         LobbyState state = AllInvited();
         Assert.True(LobbyRules.HasRoomToInvite(state));
 
-        // Y, and A on a seat held only by an invite, open the list; the Invite row stays in the column.
-        Assert.Contains(InviteAnywhere, Bar(S.Lobby, new LobbyFocus(K.StartRow), Of(state)));
-        Assert.Contains((B.Confirm, LobbyWords.Invite.Key, LobbyAction.OpenInvitePanel), Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
-        Assert.Equal(new LobbyFocus(K.InviteRow), LobbyRules.Move(new LobbyFocus(K.StartRow), LobbyDirection.Up, state));
-        Assert.Equal(new LobbyFocus(K.InviteRow), LobbyRules.Repair(new LobbyFocus(K.InviteRow), state));
+        Assert.DoesNotContain(InviteAnywhere, Bar(S.Lobby, new LobbyFocus(K.StartRow), Of(state)));
+        Assert.DoesNotContain((B.Confirm, LobbyWords.Invite.Key, LobbyAction.OpenInvitePanel), Bar(S.Lobby, new LobbyFocus(K.Seat, 1), Of(state)));
+        Assert.Equal(new LobbyFocus(K.SaveRow), LobbyRules.Move(new LobbyFocus(K.StartRow), LobbyDirection.Up, state));
+        Assert.Equal(new LobbyFocus(K.StartRow), LobbyRules.Repair(new LobbyFocus(K.InviteRow), state));
     }
 
     [Fact]

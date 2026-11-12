@@ -19,6 +19,7 @@ using T2TOnline.Plugin.Client;
 using T2TOnline.Plugin.Diagnostics;
 using T2TOnline.Plugin.Input;
 using T2TOnline.Plugin.Match;
+using T2TOnline.Plugin.Startup;
 using T2TOnline.Plugin.NativeLobby;
 using T2TOnline.Plugin.Streaming;
 using T2TOnline.Steam;
@@ -506,7 +507,17 @@ internal sealed partial class OnlineSession
                 SayFailure();
                 break;
             case LobbyEffect.CreateLobby:
-                _link.Create(MaxLobbyMembers, _clock.Elapsed, TourLobbyPrivate()); // private while a check tour runs (OnlineSession.TourHolds.cs)
+                if (DirectOnly)
+                {
+                    _direct = new DirectNetwork();
+                    _direct.Host(ModSettings.DirectPort);
+                    _self = _direct.SelfId;
+                    _directCreated = true;
+                }
+                else
+                {
+                    _link.Create(MaxLobbyMembers, _clock.Elapsed, TourLobbyPrivate()); // private while a check tour runs (OnlineSession.TourHolds.cs)
+                }
                 break;
             case LobbyEffect.StartHosting:
                 try
@@ -550,7 +561,15 @@ internal sealed partial class OnlineSession
                 Screen("back on the Online group", s => s.ShowOnlineGroup());
                 break;
             case LobbyEffect.JoinLobby:
-                _link.Join(_joinLobby, _joinName, _clock.Elapsed);
+                if (DirectOnly)
+                {
+                    _direct = new DirectNetwork();
+                    _directConnect = _direct.ConnectAsync(ModSettings.DirectHost, ModSettings.DirectPort, ModSettings.DirectName);
+                }
+                else
+                {
+                    _link.Join(_joinLobby, _joinName, _clock.Elapsed);
+                }
                 break;
             case LobbyEffect.SayHello:
                 bool saidHello = false;
@@ -1112,7 +1131,7 @@ internal sealed partial class OnlineSession
         }
 
         long now = Now;
-        foreach (ulong member in _link.Members)
+        foreach (ulong member in LobbyMembers)
         {
             if (member != _self && !_pads.ContainsKey(member) && !_parked.ContainsKey(member) && !IsRefused(member) && !_leaving.IsLeaving(member, now) &&
                 _arriving.Add(member))
@@ -1121,7 +1140,7 @@ internal sealed partial class OnlineSession
             }
         }
 
-        _arriving.RemoveWhere(id => Array.IndexOf(_link.Members, id) < 0);
+        _arriving.RemoveWhere(id => Array.IndexOf(LobbyMembers, id) < 0);
     }
 
     /// <summary>Someone this host won't seat (removed, or refused for a reason their last hello gave): still in the Steam lobby they aren't arriving.</summary>
@@ -1130,14 +1149,14 @@ internal sealed partial class OnlineSession
     /// <summary>The other half of two friends both hosting: a friend's game is in another lobby while this one is alone.</summary>
     private void NoteHostingToo()
     {
-        if (_host == null || _pads.Count > 0 || _link.Id == 0)
+        if (_host == null || _pads.Count > 0 || LobbyId == 0)
         {
             return;
         }
 
         foreach (FriendLobby lobby in SteamFriendsLobbies.FindFriendLobbies(SteamRuntime.AppId))
         {
-            if (lobby.LobbySteamId != _link.Id && _hostingToo.TryAdd(lobby.FriendSteamId, lobby.PersonaName))
+            if (lobby.LobbySteamId != LobbyId && _hostingToo.TryAdd(lobby.FriendSteamId, lobby.PersonaName))
             {
                 ModLog.Info($"Lobby: friend {Tag(lobby.FriendSteamId)} is hosting too (lobby {Tags.Lobby(lobby.LobbySteamId)}).");
                 NotifyAbout(lobby.FriendSteamId, NoticeId.HostingToo, SafeText.Clean(lobby.PersonaName, 32));
@@ -1248,7 +1267,7 @@ internal sealed partial class OnlineSession
             Host = new LobbyPerson
             {
                 SteamId = _self,
-                Name = SafeText.Clean(SteamFriends.GetPersonaName(), 32),
+                Name = SafeText.Clean(ModSettings.DirectName + " (Local)", 32),
                 Stage = SeatStage.Here,
                 Ready = _ready,
                 DeviceKind = _hostDevice.Kind,
@@ -1785,7 +1804,7 @@ internal sealed partial class OnlineSession
                     SteamFriendActivity.InOtherGame => PickerActivity.OtherGame,
                     _ => PickerActivity.Online,
                 };
-                rows[i] = new PickerFriend(friend.SteamId, DisplayName.Clean(friend.Name, i + 1, language, NativeLobby.LobbyScreens.CanDraw), activity, _pads.ContainsKey(friend.SteamId) || Array.IndexOf(_link.Members, friend.SteamId) >= 0);
+                rows[i] = new PickerFriend(friend.SteamId, DisplayName.Clean(friend.Name, i + 1, language, NativeLobby.LobbyScreens.CanDraw), activity, _pads.ContainsKey(friend.SteamId) || Array.IndexOf(LobbyMembers, friend.SteamId) >= 0);
             }
 
             _picker = rows;
@@ -1821,7 +1840,17 @@ internal sealed partial class OnlineSession
 
         public void HostLobby() => _session.Guarded("Host Lobby", () => _session.HostFromRow());
 
-        public void JoinLobby(ulong lobby) => _session.Guarded("Join Lobby", () => _session.JoinGameCore(lobby, LobbyRoute.Browser));
+        public void JoinLobby(ulong lobby) => _session.Guarded("Join Lobby", () =>
+        {
+            if (DirectOnly)
+            {
+                _session.BeginJoin(1, "Host", LobbyRoute.Browser);
+            }
+            else
+            {
+                _session.JoinGameCore(lobby, LobbyRoute.Browser);
+            }
+        });
 
         public void CancelJoin() => _session.Guarded("Cancel the join", () => _session.LeaveAll("the join was cancelled"));
 

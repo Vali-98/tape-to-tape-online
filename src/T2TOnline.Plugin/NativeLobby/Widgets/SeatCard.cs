@@ -268,14 +268,11 @@ internal sealed class SeatCard
         // An empty seat: the plus and its word.
         RectTransform emptyBody = LobbyUi.New(container, "EmptyBody");
         LobbyUi.Fill(emptyBody);
-        float plusSide = big ? 128 : 84;
-        Image plus = LobbyUi.Picture(emptyBody, "Plus", NativeArt.Get(NativeArt.Plus), new Color(1, 1, 1, 0.85f));
-        LobbyUi.At(plus.rectTransform, 0.5f, 0.5f, 0, big ? 40 : 28, plusSide, plusSide);
         TextMeshProUGUI plusWord = LobbyUi.Label(LobbyFont.Button, emptyBody, "Word", 32, minSize: 26, align: TextAlignmentOptions.Center);
         plusWord.rectTransform.anchorMin = new Vector2(0, 0.5f);
         plusWord.rectTransform.anchorMax = new Vector2(1, 0.5f);
         plusWord.rectTransform.sizeDelta = new Vector2(-24, 44);
-        plusWord.rectTransform.anchoredPosition = new Vector2(0, big ? -56 : -38);
+        plusWord.rectTransform.anchoredPosition = Vector2.zero;
         Image flash = LobbyUi.Picture(container, "Flash", NativeArt.Get(NativeArt.PanelMask), new Color(1, 1, 1, 0), sliced: true);
         LobbyUi.Fill(flash.rectTransform);
         LobbyUi.Show(flash, false);

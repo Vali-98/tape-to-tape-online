@@ -557,7 +557,9 @@ internal sealed partial class OnlineSession
     // Steam names, and anything a peer sent, are cleaned before they reach the screen (a name by the label's rules,
     // ScreenName: no typed escape survives into a toast or a prompt). The log never holds a name or a Steam ID: it names
     // players by their tags (D127, OnlineSession.LogTags.cs).
-    private string DisplayNameOf(ulong steamId) => steamId == _self ? "you (one-PC test)" : ScreenName.Of(SteamFriends.GetFriendPersonaName(steamId), 64);
+    private string DisplayNameOf(ulong steamId) => DirectOnly
+        ? ScreenName.Of(_direct?.NameOf(steamId) ?? $"Player {steamId}", 64)
+        : steamId == _self ? "you (one-PC test)" : ScreenName.Of(SteamFriends.GetFriendPersonaName(steamId), 64);
 
     /// <summary>The log tags in use now (the lobby's, or this launch's own outside one).</summary>
     private static LogTags Tags => ModLog.Scrub.Tags;

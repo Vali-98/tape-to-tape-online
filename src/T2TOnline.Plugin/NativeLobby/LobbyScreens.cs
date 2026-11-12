@@ -35,7 +35,7 @@ internal sealed class LobbyScreens : ILobbyScreens
 
     private readonly BrowserList _hosts = new();
     private readonly JoinAgain _joinAgain = new();
-    private BrowserScreen? _browser;
+    private DirectJoinScreen? _browser;
     private LobbyView? _lobby;
     private ILobbyActions? _actions;
     private ShellKind? _want;
@@ -83,10 +83,10 @@ internal sealed class LobbyScreens : ILobbyScreens
     public LobbyView? Lobby => _lobby;
 
     /// <summary>The browser's view, while it's up.</summary>
-    public BrowserScreen? Browser => _browser;
+    public DirectJoinScreen? Browser => _browser;
 
     /// <summary>Steam's overlay can open now: checked at each use, as it's false for its first seconds.</summary>
-    public static bool OverlayOn() => OverlayOverride != null ? OverlayOverride() : T2TOnline.Steam.SteamOverlay.IsEnabled == true;
+    public static bool OverlayOn() => false;
 
     /// <summary>Our versions, to compare a listing's with.</summary>
     public static BrowserIdentity Identity() => (IdentityOverride ?? IdentitySource)();
@@ -224,14 +224,12 @@ internal sealed class LobbyScreens : ILobbyScreens
     /// <inheritdoc/>
     public void ShowJoinList(ulong lobby)
     {
-        _landOn = lobby;
+        _landOn = 0;
         Want(ShellKind.Browser);
-        if (lobby != 0)
+        if (LobbyShell.IsOpen && LobbyShell.Kind == ShellKind.Browser)
         {
-            _browser?.LandOn(lobby);
+            _browser?.JoinEnded();
         }
-
-        _browser?.JoinEnded();
     }
 
     /// <inheritdoc/>
@@ -852,7 +850,7 @@ internal sealed class LobbyScreens : ILobbyScreens
         }
         else
         {
-            Want(ShellKind.Browser);
+            ShowJoinList(0);
         }
     }
 
@@ -867,7 +865,7 @@ internal sealed class LobbyScreens : ILobbyScreens
         ILobbyActions actions = _actions ?? throw new InvalidOperationException("no session behind the screens");
         if (kind == ShellKind.Browser)
         {
-            _browser = new BrowserScreen(this, actions, _hosts);
+            _browser = new DirectJoinScreen(this, actions);
             _browser.Build(parts);
             if (_landOn != 0)
             {
@@ -955,7 +953,7 @@ internal sealed class LobbyScreens : ILobbyScreens
             return;
         }
 
-        BrowserScreen? browser = _browser;
+        DirectJoinScreen? browser = _browser;
         LobbyView? lobby = _lobby;
         _browser = null;
         _lobby = null;

@@ -193,7 +193,7 @@ public static class JoinFailures
         {
             LobbyFailure.Full => Ok(failure, LobbyWords.FailFull, FailureLanding.JoinListSameRow, host),
             LobbyFailure.Closed => Ok(failure, LobbyWords.FailClosed, FailureLanding.JoinListNearestRow, host),
-            LobbyFailure.Unreachable => Retry(failure, LobbyWords.FailReach, FailureLanding.JoinListSameRow, host),
+            LobbyFailure.Unreachable => Retry(failure, LobbyWords.FailDirectReach, FailureLanding.OnlineGroup, host),
             LobbyFailure.NotAllowed => Ok(failure, LobbyWords.FailNotAllowed, FailureLanding.JoinListSameRow, host),
             LobbyFailure.Blocked => Ok(failure, LobbyWords.FailBlocked, FailureLanding.JoinListSameRow),
             LobbyFailure.Limited => Ok(failure, LobbyWords.FailLimited, FailureLanding.JoinListSameRow),

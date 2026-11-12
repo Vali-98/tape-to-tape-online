@@ -74,7 +74,7 @@ public class JoinFailuresTests
     [Theory]
     [InlineData(LobbyFailure.Full, "Alex's lobby is full. Try again when a seat opens.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]
     [InlineData(LobbyFailure.Closed, "Alex's lobby has closed.", FailureButtons.Ok, FailureLanding.JoinListNearestRow)]
-    [InlineData(LobbyFailure.Unreachable, "Couldn't reach Alex's lobby. Check Steam is online, then try again.", FailureButtons.TryAgainOrBack, FailureLanding.JoinListSameRow)]
+    [InlineData(LobbyFailure.Unreachable, "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.", FailureButtons.TryAgainOrBack, FailureLanding.OnlineGroup)]
     [InlineData(LobbyFailure.NotAllowed, "Steam won't let you into Alex's lobby. Ask Alex for an invite.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]
     [InlineData(LobbyFailure.Blocked, "Steam blocked this join: someone in the lobby has blocked someone.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]
     [InlineData(LobbyFailure.Limited, "Steam limits this account, so it can't join lobbies.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]

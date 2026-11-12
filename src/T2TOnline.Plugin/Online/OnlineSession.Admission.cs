@@ -310,7 +310,7 @@ internal sealed partial class OnlineSession
     /// </summary>
     private void ReportInbound()
     {
-        if (_host == null)
+        if (_host == null || DirectOnly)
         {
             return;
         }

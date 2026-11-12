@@ -446,7 +446,7 @@ public static class LobbyRules
         return from.Kind switch
         {
             LobbyFocusKind.Seat => MoveFromSeat(from, direction, state),
-            LobbyFocusKind.ModeRow or LobbyFocusKind.SaveRow or LobbyFocusKind.InviteRow or LobbyFocusKind.StartRow when state.Role == LobbyRole.Host => MoveInColumn(from, direction, state),
+            LobbyFocusKind.ModeRow or LobbyFocusKind.SaveRow or LobbyFocusKind.StartRow when state.Role == LobbyRole.Host => MoveInColumn(from, direction, state),
             _ => from,
         };
     }
@@ -468,7 +468,7 @@ public static class LobbyRules
             case LobbyFocusKind.SaveRow when state.Role == LobbyRole.Host:
                 return state.Mode == LobbyMode.Campaign ? focus : new LobbyFocus(LobbyFocusKind.ModeRow);
             case LobbyFocusKind.InviteRow when state.Role == LobbyRole.Host:
-                return HasRoomToInvite(state) ? focus : new LobbyFocus(LobbyFocusKind.StartRow);
+                return new LobbyFocus(LobbyFocusKind.StartRow);
             default:
                 return LobbyFocusOf(state);
         }
@@ -746,12 +746,7 @@ public static class LobbyRules
     private static void AddHostPrompts(List<LobbyPrompt> prompts, in LobbyFocus focus, in LobbyScreenFacts facts, LobbyState state)
     {
         LobbySeat? seat = focus.Kind == LobbyFocusKind.Seat && (uint)focus.Index < (uint)state.Seats.Count ? state.Seats[focus.Index] : null;
-        bool roomToInvite = HasRoomToInvite(state);
-        if (seat is { Stage: SeatStage.Open or SeatStage.Invited } || focus.Kind == LobbyFocusKind.InviteRow)
-        {
-            prompts.Add(new LobbyPrompt(LobbyButton.Confirm, LobbyWords.Invite.Key, LobbyAction.OpenInvitePanel));
-        }
-        else if (focus.Kind == LobbyFocusKind.StartRow && state.StartAllowed)
+        if (focus.Kind == LobbyFocusKind.StartRow && state.StartAllowed)
         {
             prompts.Add(new LobbyPrompt(LobbyButton.Confirm, StartTerm(StartKindOf(state.Mode, state.Save)), LobbyAction.Start));
         }
@@ -771,11 +766,6 @@ public static class LobbyRules
         else if (focus.Kind == LobbyFocusKind.SaveRow && state.Save.HasRun)
         {
             prompts.Add(new LobbyPrompt(LobbyButton.Special, LobbyTerms.NewRun, LobbyAction.NewRun));
-        }
-
-        if (roomToInvite)
-        {
-            prompts.Add(new LobbyPrompt(LobbyButton.Special2, LobbyWords.Invite.Key, LobbyAction.OpenInvitePanel));
         }
 
         prompts.Add(new LobbyPrompt(LobbyButton.TabLeft, LobbyTerms.GameMode, LobbyAction.ModeLeft));
@@ -846,17 +836,12 @@ public static class LobbyRules
             return new LobbyFocus(LobbyFocusKind.Seat, empty >= 0 ? empty : 0);
         }
 
-        Span<LobbyFocusKind> column = stackalloc LobbyFocusKind[4];
+        Span<LobbyFocusKind> column = stackalloc LobbyFocusKind[3];
         int count = 0;
         column[count++] = LobbyFocusKind.ModeRow;
         if (state.Mode == LobbyMode.Campaign)
         {
             column[count++] = LobbyFocusKind.SaveRow;
-        }
-
-        if (HasRoomToInvite(state))
-        {
-            column[count++] = LobbyFocusKind.InviteRow;
         }
 
         column[count++] = LobbyFocusKind.StartRow;

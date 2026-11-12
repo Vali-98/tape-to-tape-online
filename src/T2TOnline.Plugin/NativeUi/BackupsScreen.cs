@@ -839,7 +839,7 @@ internal sealed class BackupsScreen
             text.Append(line.Term switch
             {
                 BackupRows.PlainTerm => line.Args.Count > 0 ? line.Args[0] : string.Empty,
-                BackupRows.SquadTerm => line.Args.Count > 0 ? BrowserScreen.SquadName(line.Args[0]) : string.Empty,
+                BackupRows.SquadTerm => line.Args.Count > 0 ? DirectJoinScreen.SquadName(line.Args[0]) : string.Empty,
                 _ => LobbyLocalization.Say(line),
             });
         }

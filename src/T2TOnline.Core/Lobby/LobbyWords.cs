@@ -168,6 +168,24 @@ public static class LobbyWords
     private static readonly List<LobbyWord> Table = new(160);
     private static readonly Dictionary<string, LobbyWord> ByKey = new(160, StringComparer.Ordinal);
 
+    /// <summary>Direct TCP connection failed. This private fork uses English when another language is selected.</summary>
+    public static readonly LobbyWord FailDirectReach = W("t2t/fail_direct_reach", WordFit.Sentence,
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.",
+        "Couldn't connect to the host. Check the host IP, TCP port 27620, LAN connectivity, and firewall, then try again.");
+
     /// <summary>The game's language names, in its order (its source's columns: what <c>GetLanguageIndex</c> takes).</summary>
     public static IReadOnlyList<string> Languages { get; } = new[]
     {

@@ -4,7 +4,9 @@ using System.Globalization;
 using System.IO;
 using MelonLoader;
 using MelonLoader.Utils;
+using T2TOnline.Core.Diagnostics;
 using T2TOnline.Core.OnlineSettings;
+using T2TOnline.Core.Protocol;
 using T2TOnline.Core.SettingsFiles;
 using T2TOnline.Plugin.Diagnostics;
 using T2TOnline.Plugin.NativeLobby;
@@ -96,7 +98,7 @@ internal static class ModSettings
     public static int SimulatedLossPercent => Number(nameof(SimulatedLossPercent), 0);
 
     /// <summary>Online: achievements earned together in a session unlock for everyone (host sends, friends unlock).</summary>
-    public static bool ShareAchievements => Flag(nameof(ShareAchievements), true);
+    public static bool ShareAchievements => Flag(nameof(ShareAchievements), false);
 
     /// <summary>Online host: an AI punch at a friend waits for their block, up to their lag (the fight grace window, D35).</summary>
     public static bool FightGraceWindow => Flag(nameof(FightGraceWindow), true);
@@ -109,7 +111,7 @@ internal static class ModSettings
     /// run history), each at their own thresholds (D42). Off: you send none, and what comes in waits until you turn it back on
     /// in the same online game.
     /// </summary>
-    public static bool ShareProgress => Flag(nameof(ShareProgress), true);
+    public static bool ShareProgress => Flag(nameof(ShareProgress), false);
 
     /// <summary>
     /// Online host: friends open the game's own Nurse procedure screen and follow your presses on it. Off: they
@@ -131,6 +133,53 @@ internal static class ModSettings
     /// (<see cref="TourSettingHold"/>).
     /// </summary>
     public static bool AllowDirectConnections => Entry<bool>(nameof(AllowDirectConnections))?.Value ?? false;
+
+    /// <summary>The address entered by a client for the direct host.</summary>
+    public static string DirectHost => SafeText.Clean(Entry<string>(nameof(DirectHost))?.Value?.Trim(), 128);
+
+    /// <summary>This player's cosmetic name in a direct session.</summary>
+    public static string DirectName
+    {
+        get
+        {
+            string name = SafeText.Clean(Entry<string>(nameof(DirectName))?.Value?.Trim(), LobbyBoardMessage.MaxNameBytes);
+            return string.IsNullOrWhiteSpace(name) ? "Player" : name;
+        }
+    }
+
+    /// <summary>The fixed TCP port used by direct sessions.</summary>
+    public const int DirectPort = 27620;
+
+    /// <summary>Saves the two values entered on the direct-connect screen.</summary>
+    public static bool TrySetDirectConnection(string host, string name, out string problem)
+    {
+        MelonPreferences_Entry<string>? hostEntry = _category?.GetEntry<string>(nameof(DirectHost));
+        MelonPreferences_Entry<string>? nameEntry = _category?.GetEntry<string>(nameof(DirectName));
+        if (hostEntry == null || nameEntry == null)
+        {
+            problem = "the settings weren't loaded at start-up";
+            return false;
+        }
+
+        string cleanHost = SafeText.Clean(host?.Trim(), 128);
+        string cleanName = SafeText.Clean(name?.Trim(), LobbyBoardMessage.MaxNameBytes);
+        if (string.IsNullOrWhiteSpace(cleanHost))
+        {
+            problem = "enter the host's IP address";
+            return false;
+        }
+
+        hostEntry.Value = cleanHost;
+        nameEntry.Value = string.IsNullOrWhiteSpace(cleanName) ? "Player" : cleanName;
+        if (!SettingsFile.Save(_category, out string why))
+        {
+            problem = why;
+            return false;
+        }
+
+        problem = string.Empty;
+        return true;
+    }
 
     /// <summary>
     /// Online friend: what you play with when you join (Auto: a gamepad if one is connected, else the keyboard and mouse).
@@ -396,8 +445,8 @@ internal static class ModSettings
     /// <summary>The entries, in the file's order: the player's first, then the developer's (written only when not at their default).</summary>
     private static void CreateEntries(MelonPreferences_Category category)
     {
-        category.CreateEntry(nameof(ShareAchievements), true, "Share achievements", SettingDescriptions.ShareAchievements);
-        category.CreateEntry(nameof(ShareProgress), true, "Share progress", SettingDescriptions.ShareProgress);
+        category.CreateEntry(nameof(ShareAchievements), false, "Share achievements", SettingDescriptions.ShareAchievements);
+        category.CreateEntry(nameof(ShareProgress), false, "Share progress", SettingDescriptions.ShareProgress);
         category.CreateEntry(nameof(FightGraceWindow), true, "Fight grace window", SettingDescriptions.FightGraceWindow);
         category.CreateEntry(nameof(AiStandIn), true, "AI stand-in", SettingDescriptions.AiStandIn);
         category.CreateEntry(nameof(NurseRealScreen), true, "Real Nurse screen", SettingDescriptions.NurseRealScreen);
@@ -405,6 +454,8 @@ internal static class ModSettings
         category.CreateEntry(nameof(OnlineInput), nameof(OnlineInputChoice.Auto), "Online input", SettingDescriptions.OnlineInput);
         category.CreateEntry(nameof(CoopSlot), 1, "Co-op save slot", SettingDescriptions.CoopSlot);
         category.CreateEntry(nameof(AllowDirectConnections), false, "Allow direct connections", SettingDescriptions.AllowDirectConnections);
+        category.CreateEntry(nameof(DirectHost), "127.0.0.1", "Direct host IP", "The IP used by Join Direct.");
+        category.CreateEntry(nameof(DirectName), "Player", "Direct player name", "The name other players see in a direct session.");
 
         Developer(category, nameof(DevTools), false, "Developer test keys", SettingDescriptions.DevTools);
         Developer(category, nameof(ShowStatusBox), false, "Developer status box", SettingDescriptions.ShowStatusBox);

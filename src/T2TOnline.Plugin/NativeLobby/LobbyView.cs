@@ -619,7 +619,7 @@ internal sealed class LobbyView
             }
 
             bool focused = _focus.Kind == LobbyFocusKind.Seat && _focus.Index == i;
-            _seats[i].Show(seat, LobbyScreens.ColourOf(seat.PlayerColor), focused, host, covered);
+            _seats[i].Show(seat, LobbyScreens.ColourOf(seat.PlayerColor), focused, canInvite: false, covered);
             _seats[i].Button.IsNavigable = LobbyRules.CanFocusSeat(_state, i);
             if (!first && was != null)
             {
@@ -725,8 +725,8 @@ internal sealed class LobbyView
 
         LobbyUi.Show(LobbyUi.RectOf(_start.gameObject), host);
         LobbyUi.Show(_startFrame, host);
-        bool empty = LobbyRules.HasRoomToInvite(_state);
-        LobbyUi.Show(LobbyUi.RectOf(_invite.gameObject), host && empty);
+        bool empty = false;
+        LobbyUi.Show(LobbyUi.RectOf(_invite.gameObject), false);
 
         // The game's shortcut selects its button as it fires: dead under the countdown and the wait, or Y takes the cursor off Start, where B's table says it stays.
         if (_inviteKey != null)
@@ -780,7 +780,7 @@ internal sealed class LobbyView
             return LobbyLocalization.Say(LobbyTerms.NewRun);
         }
 
-        string line = BrowserScreen.SquadName(save.SquadId) + "\n" +
+        string line = DirectJoinScreen.SquadName(save.SquadId) + "\n" +
             LobbyLocalization.Say(LobbyLine.Game(LobbyTerms.ActN, LobbyWords.Number(save.Act))) + LobbyWords.Separator + LobbyLocalization.Say(new LobbyLine(LobbyWords.FloorN, LobbyWords.Number(save.Floor)));
         if (save.SavedAtUnixSeconds > 0)
         {
@@ -893,7 +893,6 @@ internal sealed class LobbyView
 
         Link(_mode.List, new LobbyFocus(LobbyFocusKind.ModeRow), false);
         Link(_save.List, new LobbyFocus(LobbyFocusKind.SaveRow), false);
-        Link(_invite, new LobbyFocus(LobbyFocusKind.InviteRow), true);
         Link(_start, new LobbyFocus(LobbyFocusKind.StartRow), true);
     }
 
