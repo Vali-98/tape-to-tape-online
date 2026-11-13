@@ -156,6 +156,7 @@ internal static partial class MenuPatches
     /// <summary>A new online session: the patches' failures in the last one don't count against it, and quiet patches act again.</summary>
     public static void NewSession()
     {
+        HostUnlockView.Clear();
         _failures = 0;
         _off = false;
         Failures.Clear();

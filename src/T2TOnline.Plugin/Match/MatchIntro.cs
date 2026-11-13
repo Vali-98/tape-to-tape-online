@@ -69,6 +69,7 @@ internal static class MatchIntro
     private static bool _friendPresentLogged;
     private static IntroStep? _hostStep;
     private static Il2CppUI.TeamPresentation? _friendPresentation;
+    private static bool _presentationEnded;
 
     /// <summary>
     /// Host: true while the match relay's loading barrier holds the match for friends (the match relay sets it). The intro
@@ -183,6 +184,7 @@ internal static class MatchIntro
         _armed = true;
         _hostStep = null;
         _friendPresentation = null;
+        _presentationEnded = false;
         _friendGoAt = _hostPresentHeardAt = _friendPresentAt = double.NaN;
         _friendPresentLogged = false;
     }
@@ -223,6 +225,10 @@ internal static class MatchIntro
         {
             long now = FrameClock.Micros;
             _hostStep = values.IntroStepNow;
+            if (_hostStep == IntroStep.Presenting)
+            {
+                _presentationEnded = false;
+            }
             Canada.Host(values.CanadaNow, values.IntroStepNow);
             if (values.IntroStepNow == IntroStep.Presenting && double.IsNaN(_hostPresentHeardAt))
             {
@@ -327,7 +333,7 @@ internal static class MatchIntro
     // End only its presentation when the authoritative HUD says the host is past it.
     private static void FinishPresentation()
     {
-        if (_hostStep != IntroStep.Over || !Il2CppUI.TeamPresentation.IsPlaying)
+        if (_presentationEnded || _hostStep != IntroStep.Over || !Il2CppUI.TeamPresentation.IsPlaying)
         {
             return;
         }
@@ -337,7 +343,11 @@ internal static class MatchIntro
             _friendPresentation = UnityEngine.Object.FindObjectOfType<Il2CppUI.TeamPresentation>();
         }
 
-        _friendPresentation?.EndPresentation();
+        if (_friendPresentation != null)
+        {
+            _presentationEnded = true;
+            _friendPresentation.EndPresentation();
+        }
     }
 
     /// <summary>Starts the held intro with the game's own call, once. Never throws.</summary>

@@ -1223,6 +1223,7 @@ internal sealed class HostMenus
 
     private void Forget(Tracked shown, bool gone)
     {
+        HostUnlockView.ForgetHost(shown.Pointer);
         _byRoot.Remove(shown.Root);
         SpeechMirror.HostForget(shown.Pointer);
         ExhibitionScreen.HostClosed(shown.Pointer);

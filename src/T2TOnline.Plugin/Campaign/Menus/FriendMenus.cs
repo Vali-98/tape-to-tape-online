@@ -2683,6 +2683,12 @@ internal sealed partial class FriendMenus
         }
 
         _views.Remove(view.Serial);
+        if (view.Type is MenuPayloads.ChooseMeta or RunStartCapture.OldSquad &&
+            !_views.Values.Any(v => v.Type is MenuPayloads.ChooseMeta or RunStartCapture.OldSquad))
+        {
+            HostUnlockView.Clear();
+        }
+
         Abandon(view);
         if (closed?.Reason == MenuCloseReason.Back)
         {
