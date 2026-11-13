@@ -266,6 +266,7 @@ internal static class MenuPayloads
         values.Add(Value("rerollCount", NetValue.FromInt(menu.m_RerollCount)));
         values.Add(Value("category", NetValue.FromInt((int)menu.m_Category)));
         values.Add(Value("forcedSkater", NetValue.FromString(menu.m_ForcedSkater?.id ?? string.Empty)));
+        values.Add(Value("forcedGoldenHelmet", NetValue.FromBool(menu.m_ForcedSkater?.HasGoldenHelmet ?? false)));
         values.Add(Value(RewardFadeRules.PostGameKey, NetValue.FromBool(RogueRewardsHandler.IsPostGameReward)));
         values.Add(Value("hasPowerUps", NetValue.FromBool(menu.m_PowerUpRewards != null)));
         values.Add(Value("hasBench", NetValue.FromBool(menu.m_BenchRewards != null)));
@@ -297,7 +298,11 @@ internal static class MenuPayloads
 
         foreach (Il2CppData.SkaterData skater in Il2CppLists.Items(menu.m_Skaters).Take(MaxOffers))
         {
-            items.Add(new MenuItem(Skater, new[] { Value("id", NetValue.FromString(skater?.id ?? string.Empty)) }));
+            items.Add(new MenuItem(Skater, new[]
+            {
+                Value("id", NetValue.FromString(skater?.id ?? string.Empty)),
+                Value("goldenHelmet", NetValue.FromBool(skater?.TryCast<Il2CppData.ForwardData>()?.HasGoldenHelmet ?? false)),
+            }));
         }
     }
 

@@ -187,6 +187,13 @@ internal static class MenuRebuild
                     return false;
                 }
 
+                // The run serializer drops this visual flag. Reward cards need the
+                // host's live value before their skater models are instantiated.
+                if (skater.TryCast<ForwardData>() is { } forward)
+                {
+                    forward.HasGoldenHelmet = row.Flag("goldenHelmet", forward.HasGoldenHelmet);
+                }
+
                 skaters.Add(skater);
             }
         }
@@ -203,6 +210,11 @@ internal static class MenuRebuild
         {
             problem = $"the forced skater \"{Shown(forcedId)}\" isn't in the host's run here";
             return false;
+        }
+
+        if (forced != null)
+        {
+            forced.HasGoldenHelmet = data.Flag("forcedGoldenHelmet", forced.HasGoldenHelmet);
         }
 
         offers = new Offers(powerUps, bench, skaters, forced);
