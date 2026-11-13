@@ -4,9 +4,6 @@
     "net6.0": {
       "t2tonline.core": {
         "type": "Project"
-      },
-      "t2tonline.steam": {
-        "type": "Project"
       }
     }
   }

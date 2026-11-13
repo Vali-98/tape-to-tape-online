@@ -40,6 +40,9 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
     /// <summary>The host is always 1; a client receives its id from the host.</summary>
     public ulong SelfId { get; private set; }
 
+    /// <summary>Developer simulated disconnect.</summary>
+    public bool Cut { get; set; }
+
     /// <summary>True after hosting starts, or after a client handshake finishes.</summary>
     public bool Active { get; private set; }
 
@@ -127,7 +130,7 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
             _peers.TryGetValue(peer, out connection);
         }
 
-        return connection != null && connection.Send(channel, message);
+        return !Cut && connection != null && connection.Send(channel, message);
     }
 
     /// <summary>Hands at most <paramref name="maximum"/> queued messages to the game thread.</summary>
@@ -143,7 +146,7 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
                 continue;
             }
 
-            _ = handler(message.Peer, message.Channel, message.Payload);
+            if (!Cut) _ = handler(message.Peer, message.Channel, message.Payload);
             handled++;
         }
 

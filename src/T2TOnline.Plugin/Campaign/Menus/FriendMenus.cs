@@ -147,6 +147,7 @@ internal sealed partial class FriendMenus
     private readonly SortedDictionary<string, int> _detailedFollowed = new(StringComparer.Ordinal);
     private string _host = string.Empty;
     private ulong _self;
+    internal static Func<ulong>? PeerIdSource { get; set; }
     private bool _panelDirty;
     private uint _pressedSerial;
     private int _pressedRow = -1;
@@ -231,7 +232,7 @@ internal sealed partial class FriendMenus
         HostRunOver = false;
         OwnUnlocks.Start();
         SpeechReset(starting: true, gameClosing: false);
-        _self = T2TOnline.Steam.SteamRuntime.LocalSteamId; // the controller screen's "you"
+        _self = PeerIdSource?.Invoke() ?? 0; // the controller screen's "you"
         FriendTransitions.Start();
         RewardFade.Forget();
         SoundsStarted();

@@ -1,8 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 
-namespace T2TOnline.Steam;
+namespace T2TOnline.Core.Lobby;
 
 /// <summary>
 /// The Steam lobby data keys a T2T Online host publishes, which friends read (without joining) to choose a game. Only the
@@ -43,7 +42,7 @@ public static class LobbyDataKeys
     /// </summary>
     public const string LogTag = "t2t.logtag";
 
-    /// <summary>The host's Steam ping location string (<see cref="SteamPing.TryGetLocalLocation"/>): friends estimate their ping from it.</summary>
+    /// <summary>The host's Steam ping location string (relay measurement): friends estimate their ping from it.</summary>
     public const string PingLocation = "t2t.pingloc";
 
     /// <summary>A <see cref="State"/> value: in the lobby, before a game starts.</summary>
@@ -288,7 +287,7 @@ public static class ListedLobby
         value is { Length: >= 1 and <= 20 } && ulong.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out ulong id) ? id : 0;
 }
 
-/// <summary>Whether Steam has answered for a lobby the browser lists (<see cref="SteamLobbyListing.Answer"/>).</summary>
+/// <summary>Whether Steam has answered for a lobby the browser lists (the listing response).</summary>
 public enum ListingAnswer
 {
     /// <summary>The details were asked for and haven't been read (yet).</summary>
@@ -299,87 +298,4 @@ public enum ListingAnswer
 
     /// <summary>Steam sent nothing in time (the lobby may have closed, or Steam is slow): joining can still be tried.</summary>
     NoAnswer,
-}
-
-/// <summary>
-/// A friend's lobby as the browser knows it, from the friends list (who is in it) and, once Steam has answered, its lobby data.
-/// Strings are as other PCs and Steam gave them, cut to a length but not cleaned: clean them before showing them. A new
-/// instance each time anything changes, the same one in between. Absent values stay absent (<c>Unknown</c>, 0, null, -1);
-/// none is guessed.
-/// </summary>
-public sealed class SteamLobbyListing
-{
-    /// <summary>Lists lobby <paramref name="lobbyId"/>, the <paramref name="sequence"/>th to be listed.</summary>
-    public SteamLobbyListing(ulong lobbyId, int sequence)
-    {
-        LobbyId = lobbyId;
-        Sequence = sequence;
-    }
-
-    /// <summary>The lobby.</summary>
-    public ulong LobbyId { get; }
-
-    /// <summary>Order of first being listed (a lobby that appears is listed after those already there).</summary>
-    public int Sequence { get; }
-
-    /// <summary>The host's Steam ID once the lobby's data names a host who is a friend in it; 0 before that, and for a lobby that names none.</summary>
-    public ulong HostId { get; init; }
-
-    /// <summary>The host's persona name once <see cref="HostId"/> is known; otherwise empty (see <see cref="FriendNames"/>).</summary>
-    public string HostName { get; init; } = string.Empty;
-
-    /// <summary>The names of the friends the friends list shows in the lobby (up to <see cref="SteamLobbyBrowser.MaxFriendNames"/>).</summary>
-    public IReadOnlyList<string> FriendNames { get; init; } = Array.Empty<string>();
-
-    /// <summary>How many friends the friends list shows in the lobby.</summary>
-    public int FriendsSeen { get; init; }
-
-    /// <summary>Whether Steam has answered.</summary>
-    public ListingAnswer Answer { get; init; }
-
-    /// <summary>The host's mod version, or empty.</summary>
-    public string ModVersion { get; init; } = string.Empty;
-
-    /// <summary>The host's protocol number as text, or empty.</summary>
-    public string Protocol { get; init; } = string.Empty;
-
-    /// <summary>The host's game build as text, or empty.</summary>
-    public string Build { get; init; } = string.Empty;
-
-    /// <summary>How many play (the host's count), or 0 when it isn't given.</summary>
-    public int Players { get; init; }
-
-    /// <summary>The mode the lobby is set for.</summary>
-    public ListedMode Mode { get; init; }
-
-    /// <summary>Whether the lobby is in its lobby or playing.</summary>
-    public ListedState State { get; init; }
-
-    /// <summary>The co-op save the lobby is set to continue, or null when it names none (or its text was not a save).</summary>
-    public ListedSave? Save { get; init; }
-
-    /// <summary>
-    /// An estimate of the round trip to the host in ms, from Steam's relay data and the host's ping location: an upper bound
-    /// for a direct route, not a measurement. -1 when there is none (no location, Steam can't estimate yet).
-    /// </summary>
-    public int PingMs { get; init; } = -1;
-
-    internal bool SameAs(SteamLobbyListing other) =>
-        LobbyId == other.LobbyId && HostId == other.HostId && HostName == other.HostName && FriendsSeen == other.FriendsSeen
-        && Answer == other.Answer && ModVersion == other.ModVersion && Protocol == other.Protocol && Build == other.Build
-        && Players == other.Players && Mode == other.Mode && State == other.State && Equals(Save, other.Save) && PingMs == other.PingMs
-        && FriendNames.Count == other.FriendNames.Count && FriendNamesEqual(other);
-
-    private bool FriendNamesEqual(SteamLobbyListing other)
-    {
-        for (int i = 0; i < FriendNames.Count; i++)
-        {
-            if (!string.Equals(FriendNames[i], other.FriendNames[i], StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
 }

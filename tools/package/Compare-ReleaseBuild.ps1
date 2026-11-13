@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Rebuilds T2TOnline.Core and T2TOnline.Steam from the checked-out source and compares them, byte for byte, with the
+    Rebuilds T2TOnline.Core from the checked-out source and compares them, byte for byte, with the
     ones in a release's zip.
 
 .DESCRIPTION
@@ -46,7 +46,7 @@ New-Item -ItemType Directory -Force $work | Out-Null
 try {
     # What a release build does (tools\package\New-ReleasePackage.ps1), without the plugin. ContinuousIntegrationBuild is
     # forced off so a build on a CI runner (which sets CI) matches one made on a PC.
-    foreach ($project in 'T2TOnline.Core', 'T2TOnline.Steam') {
+    foreach ($project in 'T2TOnline.Core') {
         $out = Join-Path $work $project
         & dotnet build (Join-Path $root "src\$project") -c Release --no-incremental -o $out --nologo -v quiet -p:ContinuousIntegrationBuild=false
         if ($LASTEXITCODE -ne 0) { throw "Building $project failed (exit $LASTEXITCODE)." }
@@ -56,7 +56,7 @@ try {
     $archive = [IO.Compression.ZipFile]::OpenRead($zipPath)
     $failed = 0
     try {
-        foreach ($project in 'T2TOnline.Core', 'T2TOnline.Steam') {
+        foreach ($project in 'T2TOnline.Core') {
             foreach ($extension in 'dll', 'pdb') {
                 $name = "$project.$extension"
                 $entries = @($archive.Entries | Where-Object { ($_.FullName -split '/')[-1] -eq $name })

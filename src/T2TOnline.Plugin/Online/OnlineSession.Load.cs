@@ -8,8 +8,6 @@ using T2TOnline.Core.Diagnostics;
 using T2TOnline.Core.Input;
 using T2TOnline.Core.Session;
 using T2TOnline.Plugin.Diagnostics;
-using T2TOnline.Steam;
-using T2TOnline.Steam.Native;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -93,8 +91,6 @@ internal sealed partial class OnlineSession
             if (_host != null && elapsed >= _nextLoadReport)
             {
                 _nextLoadReport = elapsed + LoadReportInterval;
-                ReportUpstream();
-                ReportInbound(); // each peer's incoming rate, beside it (OnlineSession.Admission.cs)
                 ReportInputCost();
             }
         }
@@ -108,41 +104,7 @@ internal sealed partial class OnlineSession
     /// Host, every 10 s with a friend joined: what goes up to all of them by Steam's own count (three friends at about 430
     /// kbps each in a match is 1.3 Mbps), and what waits.
     /// </summary>
-    private void ReportUpstream()
-    {
-        _loadText.Clear();
-        int friends = 0;
-        double outKbps = 0, inKbps = 0;
-        long reliable = 0, unreliable = 0;
-        foreach (RemoteFriend friend in _host!.Friends)
-        {
-            if (!friend.IsJoined || friend.SteamId == _self)
-            {
-                continue;
-            }
 
-            if (SteamMessages.GetSessionInfo(friend.SteamId, out _, out SteamNetConnectionRealTimeStatus status) != SteamNetworkingConnectionState.Connected)
-            {
-                continue;
-            }
-
-            friends++;
-            double friendOut = status.OutBytesPerSecond * 8 / 1000.0;
-            outKbps += friendOut;
-            inKbps += status.InBytesPerSecond * 8 / 1000.0;
-            reliable += status.PendingReliable;
-            unreliable += status.PendingUnreliable;
-            string tag = _pads.TryGetValue(friend.SteamId, out RemotePad? pad) ? pad.Tag : Tag(friend.SteamId);
-            _loadText.Append(_loadText.Length > 0 ? ", " : string.Empty).Append(CultureInfo.InvariantCulture, $"{tag} {friendOut:0}");
-        }
-
-        if (friends > 0)
-        {
-            ModLog.Info(string.Create(CultureInfo.InvariantCulture,
-                $"Online upstream: {friends} friend(s), {outKbps:0} kbps out in all by Steam's count ({_loadText}), {inKbps:0} kbps in in all; ") +
-                $"pending {reliable} B reliable, {unreliable} B unreliable in all.");
-        }
-    }
 
     /// <summary>
     /// Host, every 10 s with a friend's controller in: the main-thread cost of their input: feeding

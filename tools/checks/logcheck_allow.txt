@@ -4,12 +4,8 @@
 # themselves use tags, labels and SafeError. Each entry is a vetted exception whose reason says why its lines can't
 # write what the rule looks for. Counts may only go down: a stale count fails the check too.
 # <path> | <rule> | <count> | <reason>
-src/T2TOnline.Plugin/Online/OnlineSession.Browser.cs | path | 2 | SteamRuntime.Status holds no folder: it names the library "by path" or "by name"
-src/T2TOnline.Plugin/Online/OnlineSession.Steam.cs | path | 1 | SteamRuntime.Status holds no folder: it names the library "by path" or "by name"
 src/T2TOnline.Plugin/Online/OnlineSession.Text.cs | name | 1 | Notify(id, line, logLine): the first line is the screen's (the player's name), the second the log's copy (their tag)
-src/T2TOnline.Plugin/Online/OnlineSession.cs | path | 2 | SteamRuntime.Status holds no folder: it names the library "by path" or "by name"; _link.Path is the SteamCallResultPath the lobby call used (SteamUtils or ManualDispatch), not a folder
 src/T2TOnline.Plugin/Streaming/Sounds.cs | path | 1 | the Harmony prefix's parameter must be named path (Harmony binds it by name): an FMOD event path (event:/...), not a folder
-src/T2TOnline.Steam/SteamLobbyLink.cs | path | 2 | call.Path is the SteamCallResultPath the lobby call used (SteamUtils or ManualDispatch), not a folder
 src/T2TOnline.Plugin/Campaign/Menus/ControllerGlyphViews.cs | objectname | 1 | a Rewired input action's name (the game's own data)
 src/T2TOnline.Plugin/Campaign/Menus/EventDevKey.cs | objectname | 1 | an event node asset's name (the game's own: the developer's event key)
 src/T2TOnline.Plugin/Campaign/Menus/EventViews.cs | objectname | 1 | an event node asset's name (the game's own)

@@ -122,10 +122,10 @@ internal sealed class OnlinePanelSession : IPanelSession
     public void HostGame() => _host();
 
     /// <inheritdoc />
-    public bool CanInvite => _session.CanInvite;
+    public bool CanInvite => false;
 
     /// <inheritdoc />
-    public (bool Opened, string Message) InviteFriends() => _session.InviteFriends();
+    public (bool Opened, string Message) InviteFriends() => (false, "Use direct connections");
 
     /// <inheritdoc />
     public InputKind? PlaysWith => _session.PlaysWith;

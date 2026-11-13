@@ -27,7 +27,7 @@ internal sealed partial class OnlineSession
             }
 
             int members = 0;
-            foreach (ulong member in _link.Members)
+            foreach (ulong member in LobbyMembers)
             {
                 if (member != _self)
                 {

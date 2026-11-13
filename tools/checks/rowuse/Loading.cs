@@ -207,7 +207,7 @@ internal static class Loading
         }
 
         // Core's and the Steam library's literals too: names the plugin takes from Core's tables.
-        foreach (string other in new[] { "T2TOnline.Core.dll", "T2TOnline.Steam.dll" })
+        foreach (string other in new[] { "T2TOnline.Core.dll" })
         {
             string path = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(pluginDll))!, other);
             if (!File.Exists(path))

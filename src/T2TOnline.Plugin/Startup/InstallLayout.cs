@@ -205,7 +205,10 @@ internal static class InstallLayout
         // Mixed first: it's decided from what the process loaded, whatever the folders hold.
         var problems = new List<string>();
         CheckPart(facts, facts.Core, facts.CoreWanted, CoreName, root, names, problems);
-        CheckPart(facts, facts.Steam, facts.SteamWanted, SteamName, root, names, problems);
+        if (facts.SteamWanted != null)
+        {
+            CheckPart(facts, facts.Steam, facts.SteamWanted, SteamName, root, names, problems);
+        }
         if (problems.Count > 0)
         {
             var other = new List<string>();

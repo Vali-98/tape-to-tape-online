@@ -10,7 +10,7 @@
       T2TOnline-<version>.zip                     the public download, in the one-folder layout (D124):
                                                   Mods\T2TOnline\manifest.json (generated), LICENSE.txt,
                                                   THIRD-PARTY-NOTICES.txt, Plugins\T2TOnline.dll and .pdb,
-                                                  UserLibs\T2TOnline.Core.dll, T2TOnline.Steam.dll and their .pdbs, and
+                                                  UserLibs\T2TOnline.Core.dll and its .pdb, and
                                                   "T2T Online - READ ME FIRST.txt" at the root
       T2TOnline-<version>-with-MelonLoader.zip    the same plus the official MelonLoader.x64.zip, unmodified (the
                                                   release pinned in melonloader.pin, downloaded once to <OutDir>\cache and
@@ -357,8 +357,7 @@ $partials2 = @("$publicZip.again.partial", "$melonBundleZip.again.partial")
 # Exactly these files, each required.
 $files = @(
     @('T2TOnline.dll', 'Plugins'), @('T2TOnline.pdb', 'Plugins'),
-    @('T2TOnline.Core.dll', 'UserLibs'), @('T2TOnline.Core.pdb', 'UserLibs'),
-    @('T2TOnline.Steam.dll', 'UserLibs'), @('T2TOnline.Steam.pdb', 'UserLibs')
+    @('T2TOnline.Core.dll', 'UserLibs'), @('T2TOnline.Core.pdb', 'UserLibs')
 )
 $written = $false
 try {

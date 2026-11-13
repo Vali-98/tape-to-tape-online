@@ -38,7 +38,7 @@ internal static partial class LobbyUiCheck
     private static string SeatLine(LobbySeat seat) =>
         $"seat {seat.PlayerNumber}: a name of {Diagnostics.LogNames.TextShape(seat.Name)}, stage {seat.Stage}, ready {seat.Ready}, {seat.DeviceKind} (family {seat.DeviceFamily}), ping {seat.PingMs}, bars {seat.Bars}, kept {seat.ReconnectSeconds} s, avatar {AvatarCache.StatusOf(OnlineSession.SoloSeatId == seat.SteamId ? Il2CppSteamId() : seat.SteamId, AvatarSize.Large)}";
 
-    private static ulong Il2CppSteamId() => T2TOnline.Steam.SteamRuntime.LocalSteamId;
+    private static ulong Il2CppSteamId() => 1UL;
 
     private static IEnumerable<Wait> StepOnePcHost()
     {

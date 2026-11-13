@@ -26,7 +26,7 @@ internal static partial class LobbyUiCheck
     {
         _realActions = LobbyScreens.Instance.Actions;
         _fake = new FakeLobbyActions { Screens = LobbyScreens.Instance };
-        _fake.OwnId = Math.Max(T2TOnline.Steam.SteamRuntime.LocalSteamId, 1);
+        _fake.OwnId = Math.Max(1UL, 1);
         _fake.SetState(_fake.HostAlone(_fake.OwnId));
         LobbyScreens.OverlayOverride = () => true;
         LobbyScreens.IdentityOverride = () => _fake.MyIdentity;

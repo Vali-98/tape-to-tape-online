@@ -420,7 +420,6 @@ internal static class BugReports
     private static Job Gather(string why, ReportExplorer explorer)
     {
         // This PC's own Steam name, known to the cleaner before the logs are read: a report before any lobby cleans it too. Never throws.
-        OwnName.Learn("a report");
         string settings;
         try
         {

@@ -59,8 +59,6 @@ OWN_ENTRIES = (
     f'{MOD_DIR}/THIRD-PARTY-NOTICES.txt',
     f'{MOD_DIR}/UserLibs/T2TOnline.Core.dll',
     f'{MOD_DIR}/UserLibs/T2TOnline.Core.pdb',
-    f'{MOD_DIR}/UserLibs/T2TOnline.Steam.dll',
-    f'{MOD_DIR}/UserLibs/T2TOnline.Steam.pdb',
     f'{MOD_DIR}/manifest.json',
     README_NAME,
 )
@@ -85,9 +83,9 @@ PUBLIC_MAX_BYTES = 4 * 1024 * 1024
 FRIENDS_MAX_BYTES = 28 * 1024 * 1024
 GROWTH_LIMIT = 1.25
 FRIENDS_ONLY_TEXT = 'with-melonloader'
-ROLES = ('plugin', 'core', 'steam')
-ROLE_FILES = {'plugin': 'T2TOnline.dll', 'core': 'T2TOnline.Core.dll', 'steam': 'T2TOnline.Steam.dll'}
-ROLE_ASSEMBLY = {'plugin': 'T2TOnline', 'core': 'T2TOnline.Core', 'steam': 'T2TOnline.Steam'}
+ROLES = ('plugin', 'core')
+ROLE_FILES = {'plugin': 'T2TOnline.dll', 'core': 'T2TOnline.Core.dll'}
+ROLE_ASSEMBLY = {'plugin': 'T2TOnline', 'core': 'T2TOnline.Core'}
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 
@@ -425,7 +423,7 @@ def judge_dlls(rep, facts, version, commit=None):
         if melon.get('kind') != 'MelonPlugin':
             problems.append(f'the plugin\'s base class is {melon.get("kind")!r}, not MelonPlugin')
     refs = {r['name']: r['version'] for r in plugin.get('references', [])} if plugin.get('managed') else {}
-    for role in ('core', 'steam'):
+    for role in ('core',):
         name = ROLE_ASSEMBLY[role]
         if refs.get(name) != facts[role].get('version'):
             problems.append(f'the plugin references {name} {refs.get(name)}, the shipped one is {facts[role].get("version")}')
@@ -637,7 +635,7 @@ def rel(root, path):
 def judge_install(rep, root, loads, version, ml_names, title='install'):
     """The tree after extracting the zip (over MelonLoader's files): where each of our DLLs is loaded from."""
     problems = []
-    want_libs = {'T2TOnline.Core', 'T2TOnline.Steam'}
+    want_libs = {'T2TOnline.Core'}
     libs = {n: v for n, v in loads[USERLIBS].items() if n.startswith('T2TOnline')}
     if set(libs) != want_libs:
         problems.append(f'UserLibs phase loads {sorted(libs)}, expected {sorted(want_libs)}')
@@ -657,14 +655,14 @@ def judge_install(rep, root, loads, version, ml_names, title='install'):
     collide = sorted(n for n in ml_names if n in {os.path.basename(p).lower() for p in OWN_ENTRIES})
     if collide:
         problems.append(f'file names of ours that MelonLoader\'s zip also has: {collide}')
-    rep.check(title, problems, f'plugin from {MOD_DIR}/Plugins in the Plugins phase, Core and Steam from {MOD_DIR}/UserLibs in the UserLibs phase, nothing in the Mods phase, no collision with MelonLoader\'s files')
+    rep.check(title, problems, f'plugin from {MOD_DIR}/Plugins in the Plugins phase, Core from {MOD_DIR}/UserLibs in the UserLibs phase, nothing in the Mods phase, no collision with MelonLoader\'s files')
 
 
 def judge_update(rep, root, loads, new_names, old_names):
     """The tree after the previous release's zip and then this one are extracted: the new copies win every phase, and
     the files left are exactly the previous layout's."""
     problems = []
-    for name in ('T2TOnline.Core', 'T2TOnline.Steam'):
+    for name in ('T2TOnline.Core',):
         entry = loads[USERLIBS].get(name)
         if not entry or not rel(root, entry[1]).startswith(f'{MOD_DIR}/UserLibs/'):
             problems.append(f'{name} (UserLibs phase) comes from {rel(root, entry[1]) if entry else "nowhere"}, not the new copy')
@@ -673,7 +671,7 @@ def judge_update(rep, root, loads, new_names, old_names):
         problems.append(f'T2TOnline (Plugins phase) comes from {rel(root, entry[1]) if entry else "nowhere"}, not the new copy')
     if loads[MODS]:
         problems.append(f'Mods phase loads {sorted(loads[MODS])}')
-    rep.check('update: new copy wins', problems, 'after extracting the new zip over the previous one, the new Core, Steam and plugin load in every phase')
+    rep.check('update: new copy wins', problems, 'after extracting the new zip over the previous one, the new Core and plugin load in every phase')
     leftovers = sorted(n for n in old_names if n.lower() not in {x.lower() for x in new_names} and not n.endswith('/'))
     flat = any(n.lower() == 'plugins/t2tonline.dll' for n in old_names)
     wanted = sorted(LEGACY_FLAT_LEFTOVERS) if flat else []
@@ -1035,10 +1033,9 @@ class SelfTest(unittest.TestCase):
             return fact
         facts = {
             'plugin': dll('T2TOnline', melon={'type': 'T2TOnline.Plugin.T2TOnlinePlugin', 'name': 'T2T Online', 'version': '0.11.0-beta', 'author': 'A', 'kind': 'MelonPlugin'},
-                          references=[{'name': 'T2TOnline.Core', 'version': '0.11.0.0'}, {'name': 'T2TOnline.Steam', 'version': '0.11.0.0'},
+                          references=[{'name': 'T2TOnline.Core', 'version': '0.11.0.0'},
                                       {'name': 'MelonLoader', 'version': '0.7.3.0'}, {'name': 'Il2CppX', 'version': '0.0.0.0'}]),
             'core': dll('T2TOnline.Core', references=[{'name': 'System.Runtime', 'version': '6.0.0.0'}]),
-            'steam': dll('T2TOnline.Steam'),
         }
         for key, value in change.items():
             role, field = key.split('__')
@@ -1053,7 +1050,7 @@ class SelfTest(unittest.TestCase):
     def test_assembly_versions(self):
         self.assertEqual(self._dll_failed(self._facts()), 0)
         self.assertGreater(self._dll_failed(self._facts(core__version='0.10.0.0')), 0)
-        self.assertGreater(self._dll_failed(self._facts(steam__informational='0.11.0-beta+zzz')), 0)
+        self.assertGreater(self._dll_failed(self._facts(core__informational='0.11.0-beta+zzz')), 0)
         self.assertGreater(self._dll_failed(self._facts(plugin__informational='0.10.0-beta+abc123')), 0)
         facts = self._facts()
         facts['plugin']['melon']['version'] = '0.10.0-beta'
@@ -1162,7 +1159,7 @@ class SelfTest(unittest.TestCase):
                            'melon': {'kind': 'MelonPlugin'} if plugin else None}
         return facts
 
-    NEW = (f'{MOD_DIR}/manifest.json', f'{MOD_DIR}/Plugins/T2TOnline.dll', f'{MOD_DIR}/UserLibs/T2TOnline.Core.dll', f'{MOD_DIR}/UserLibs/T2TOnline.Steam.dll')
+    NEW = (f'{MOD_DIR}/manifest.json', f'{MOD_DIR}/Plugins/T2TOnline.dll', f'{MOD_DIR}/UserLibs/T2TOnline.Core.dll')
     OLD = ('Plugins/T2TOnline.dll', 'UserLibs/T2TOnline.Core.dll', 'UserLibs/T2TOnline.Steam.dll')
 
     def _install(self, root, versions=None):

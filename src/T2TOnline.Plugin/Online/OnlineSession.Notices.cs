@@ -30,8 +30,6 @@ internal sealed partial class OnlineSession
     private readonly List<(NoticeId Id, NoticeText Text)> _earlyNotices = new();
     private readonly Dictionary<string, TimeSpan> _noticeLimits = new(StringComparer.Ordinal);
     private bool _titleSeen;
-    private bool _outOfLobbySaid;
-    private TimeSpan _outOfLobbyAt = TimeSpan.FromHours(-1);
     private TimeSpan _noticesSince = TimeSpan.MinValue;
     private TimeSpan _nextEarlyLook;
     private bool _startUpNoticesTaken;
@@ -280,17 +278,7 @@ internal sealed partial class OnlineSession
             }
         }
 
-        // The status box used to say "friends can't join right now: reconnecting to Steam": now a toast, once per drop (and not more than once in half a minute).
-        bool outOfLobby = _host != null && !_solo && _link.OutOfLobby;
-        if (outOfLobby != _outOfLobbySaid)
-        {
-            _outOfLobbySaid = outOfLobby;
-            if (outOfLobby && elapsed - _outOfLobbyAt > TimeSpan.FromSeconds(30))
-            {
-                _outOfLobbyAt = elapsed;
-                Notify(NoticeId.OutOfLobby);
-            }
-        }
+
     }
 
     /// <summary>A notice's words: what the screen shows (names) and what the log writes (tags; the same words otherwise).</summary>

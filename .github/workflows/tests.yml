@@ -38,11 +38,8 @@ jobs:
       - name: Restore in locked mode (packages.lock.json must be current)
         run: |
           dotnet restore tests/T2TOnline.Core.Tests --locked-mode
-          dotnet restore tests/T2TOnline.Steam.Tests --locked-mode
       - name: Core tests (net8.0 and net6.0)
         run: dotnet test tests/T2TOnline.Core.Tests -c Release --no-restore
-      - name: Steam tests
-        run: dotnet test tests/T2TOnline.Steam.Tests -c Release --no-restore
       # The gate's checks that read only the source (docs/DEVELOPMENT.md, "The gate"). One step each, so a failure
       # stops the job at the check that failed.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0

@@ -9,7 +9,6 @@
       plugin build         dotnet build of the plugin (and Core and Steam) in Release, from scratch, warnings as errors,
                            against the game's interop assemblies
       Core tests           dotnet test tests\T2TOnline.Core.Tests -c Release
-      Steam tests          dotnet test tests\T2TOnline.Steam.Tests -c Release
       hookcheck            tools\checks\hookcheck.py on all four hook lists, against the decompiled listing
       rowcheck             tools\checks\rowcheck: every row of hooks.txt, menus_initdata.txt and clientmode.txt resolves
                            against the interop assemblies by the mod's own start-up rules (a row that doesn't turns
@@ -205,7 +204,7 @@ $step = Measure-Step {
 Add-Result 'plugin build' $step[0][0] $step[0][1] $step[0][2] $step[1]
 
 # 3 and 4. Tests.
-foreach ($project in 'Core', 'Steam') {
+foreach ($project in 'Core') {
     $step = Measure-Step {
         $test = Invoke-Native 'dotnet' @('test', (Join-Path $repo "tests\T2TOnline.$project.Tests"), '-c', 'Release', '--nologo')
         $totals = @($test.Lines | Where-Object { $_ -match '^\s*(Passed|Failed)!' } | ForEach-Object { $_.Trim() })

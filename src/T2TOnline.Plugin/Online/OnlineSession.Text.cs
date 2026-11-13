@@ -11,8 +11,6 @@ using T2TOnline.Core.Session;
 using T2TOnline.Plugin.Diagnostics;
 using T2TOnline.Plugin.Input;
 using T2TOnline.Plugin.Startup;
-using T2TOnline.Steam;
-using T2TOnline.Steam.Native;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -20,13 +18,8 @@ namespace T2TOnline.Plugin.Online;
 // overlay's lines and the status box, and how names are shown.
 internal sealed partial class OnlineSession
 {
-    /// <summary>The rate rule for this PC's own link line as a friend (<see cref="ReportFriend(bool)"/>).</summary>
     private readonly LinkReportQuiet _friendQuiet = new();
 
-    /// <summary>
-    /// A refusal goes in the log in full the first time for a sender (and when the reason changes), then as a count once a
-    /// minute (<see cref="ReportRefusals"/>): a friend on the wrong version may keep saying hello.
-    /// </summary>
     private void LogRefusal(in HostEvent e, string tag)
     {
         if (TourRefusal(e.Reject, tag))
@@ -47,7 +40,6 @@ internal sealed partial class OnlineSession
         Notify(NoticeId.FriendRefused, JoinFailures.HostToast(e.Reject, DisplayNameOf(e.SteamId)), JoinFailures.HostToast(e.Reject, tag));
     }
 
-    /// <summary>A refusal in words: to the friend refused (<paramref name="toFriend"/>), or to the host who refused them.</summary>
     private static string RejectSentence(RejectReason reason, bool toFriend) => reason switch
     {
         RejectReason.ProtocolMismatch => toFriend ? "you have another T2T Online version (both need the same one)" : "they have another T2T Online version",
@@ -62,10 +54,6 @@ internal sealed partial class OnlineSession
         _ => "no reason given",
     };
 
-    /// <summary>
-    /// Why a friend's session ended, in words, for the notice (<paramref name="joined"/>: it had joined at some point), naming the host as <paramref name="host"/>
-    /// (their name for the screen, their tag for the log).
-    /// </summary>
     private static string EndSentence(LeaveReason reason, bool joined, string host) => reason switch
     {
         LeaveReason.HostClosed => $"{host} ended the session.",
@@ -115,26 +103,7 @@ internal sealed partial class OnlineSession
         ReportLoad();
     }
 
-    /// <summary>Messages that never reached a session, when there are any and the counts changed since the last report.</summary>
-    private void ReportUndelivered()
-    {
-        long strangers = (_host?.FromStrangers ?? 0) + (_friend?.FromStrangers ?? 0);
-        long malformed = _host?.MalformedFromMembers ?? 0;
-        long hellos = _host?.HellosHeldBack ?? 0;
-        if (strangers + malformed + hellos + _receiver.Skipped + _receiver.Dropped + _sessions.Restarts == 0)
-        {
-            return;
-        }
-
-        string line = string.Create(CultureInfo.InvariantCulture,
-            $"{strangers} from senders outside the session, {malformed} malformed from lobby members, {hellos} first hellos too soon after the last, {_receiver.Skipped} that looked wrong, " +
-            $"{_receiver.Dropped} dropped after a handler failed; Steam sessions restarted {_sessions.Restarts} time(s)");
-        if (line != _undelivered)
-        {
-            _undelivered = line;
-            ModLog.Info($"Online: so far, messages not delivered: {line}.");
-        }
-    }
+    private static void ReportUndelivered() { }
 
     private void ReportRemote(RemoteFriend friend, RemotePad pad)
     {
@@ -178,7 +147,6 @@ internal sealed partial class OnlineSession
         LogRecentHolds(friend, pad, input);
     }
 
-    /// <summary>The first few holds a friend's input played here, each with its error, then the recent list cleared.</summary>
     private static void LogRecentHolds(RemoteFriend friend, RemotePad pad, IInputReceiver input)
     {
         foreach (HoldComparison hold in input.Holds.Recent)
@@ -195,11 +163,6 @@ internal sealed partial class OnlineSession
 
     private void ReportFriend() => ReportFriend(final: false);
 
-    /// <summary>
-    /// The friend's own link line, every 5 s: written by the rate rule (<see cref="LinkReportQuiet"/>: a new state or route, a rising round trip, a
-    /// refused send, at least every 30 s), and always as the session ends (<paramref name="final"/>). The route is read every time, written or not:
-    /// D133's guard reads it there (<see cref="NoteRoute"/>).
-    /// </summary>
     private void ReportFriend(bool final)
     {
         if (_friend == null)
@@ -251,33 +214,10 @@ internal sealed partial class OnlineSession
         }
     }
 
-    private string Route(ulong peer) => Route(peer, out _);
+    private static string Route(ulong peer) => Route(peer, out _);
 
-    /// <summary>The link to <paramref name="peer"/> for a report line, with <paramref name="kind"/> its state and route alone (for the rate rule).</summary>
-    private string Route(ulong peer, out string kind)
-    {
-        if (peer == _self)
-        {
-            kind = "loopback";
-            return "route: loopback";
-        }
+    private static string Route(ulong peer, out string kind) { kind = "direct"; return "Direct TCP"; }
 
-        // A session without a route yet isn't "direct": IsRelayed is false until a route is found. Relayed or direct only:
-        // a relay's data centre would say where a player is (D127), and "two relays" (each side's nearest differs) is all a
-        // stall needs from it; the queue and pending bytes explain the rest.
-        SteamNetworkingConnectionState state = SteamMessages.GetSessionInfo(peer, out SteamNetConnectionInfo info, out SteamNetConnectionRealTimeStatus status);
-        string route = LinkShape.Route(state == SteamNetworkingConnectionState.Connected, info.IsRelayed, info.RelayPopId, info.RemotePopId);
-        NoteRoute(peer, state == SteamNetworkingConnectionState.Connected, info.IsRelayed); // D133's guard (OnlineSession.Privacy.cs)
-        kind = $"session {state}, {route}";
-        return $"session {state}, {route}, Steam ping {status.Ping} ms, " +
-            string.Create(CultureInfo.InvariantCulture,
-                $"quality local {status.QualityLocal:0.00} remote {status.QualityRemote:0.00}, queue {status.QueueTimeMicroseconds / 1000.0:0.0} ms, " +
-                $"pending {status.PendingReliable} B reliable ({status.SentUnackedReliable} B unacked) and {status.PendingUnreliable} B unreliable, " +
-                $"Steam out {status.OutBytesPerSecond * 8 / 1000.0:0} kbps / in {status.InBytesPerSecond * 8 / 1000.0:0} kbps (send rate {status.SendRateBytesPerSecond * 8 / 1000.0:0} kbps)") +
-            (state is SteamNetworkingConnectionState.ClosedByPeer or SteamNetworkingConnectionState.ProblemDetectedLocally ? $"; ended ({info.EndReason}): {SafeText.Clean(info.EndDebug, 128)}" : string.Empty);
-    }
-
-    /// <summary>The net overlay's numbers: per friend on the host, the link to the host on a friend's PC.</summary>
     private void BuildNet(TimeSpan elapsed)
     {
         _net.Begin(elapsed);
@@ -353,13 +293,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// The status box's lines, rebuilt four times a second (its countdowns move by the second, notices show at once), and
-    /// handed to the overlay as a new list only when they changed. The full box is a developer's (the ShowStatusBox setting), and the
-    /// session's only view for anyone in one with no native screens (the NativeLobby setting off, or they failed); a player's holds only
-    /// what the game's own toasts and prompts can't carry: a notice that fell back, a restore waiting for a restart, online being off,
-    /// the mod stopped after an error.
-    /// </summary>
     private void RefreshStatus(TimeSpan elapsed)
     {
         if (elapsed < _nextStatus)
@@ -379,7 +312,7 @@ internal sealed partial class OnlineSession
                 _statusLines.Add(_notice);
             }
         }
-        else if (ModSettings.ShowStatusBox || (!ScreensReady && (_host != null || _friend != null || _link.Creating || _link.Joining)))
+        else if (ModSettings.ShowStatusBox || (!ScreensReady && (_host != null || _friend != null || _directCreated || _directConnect is { IsCompleted: false })))
         {
             BuildStatus(_statusLines, elapsed);
         }
@@ -412,10 +345,6 @@ internal sealed partial class OnlineSession
         return true;
     }
 
-    /// <summary>
-    /// What a player's status box holds with the developer's off: a notice the native screens couldn't carry (<see cref="ShowInBox"/>), the restart a restore waits for, and at the
-    /// title, for a little while, that online is off (an install check). Nothing about who is connected or how: the lobby and the game's own toasts say what a player needs.
-    /// </summary>
     private void BuildPlayerStatus(List<string> lines, TimeSpan elapsed)
     {
         if (Campaign.SaveBackups.RestartNeeded)
@@ -443,13 +372,13 @@ internal sealed partial class OnlineSession
 
     private void BuildStatus(List<string> lines, TimeSpan elapsed)
     {
-        if (_link.Creating)
+        if (_directCreated)
         {
             lines.Add("T2T Online · creating a lobby...");
         }
-        else if (_link.Joining)
+        else if (_directConnect is { IsCompleted: false })
         {
-            lines.Add(_link.JoiningName.Length > 0 ? $"T2T Online · joining {_link.JoiningName}'s lobby..." : "T2T Online · joining a friend's lobby...");
+            lines.Add("Host".Length > 0 ? $"T2T Online · joining {"Host"}'s lobby..." : "T2T Online · joining a friend's lobby...");
         }
 
         if (_host != null)
@@ -457,11 +386,7 @@ internal sealed partial class OnlineSession
             lines.Add(_pads.Count + _parked.Count == 0
                 ? $"T2T Online · hosting · friends join from Online > Join Lobby{(ModSettings.DevTools ? " (or F7)" : string.Empty)} · {LeaveWay} ends"
                 : $"T2T Online · hosting · {LeaveWay} ends");
-            if (_link.OutOfLobby)
-            {
-                lines.Add(_link.Replacing ? "   Steam lost your lobby: making a new one; friends in the session carry on"
-                    : "   friends can't join right now: reconnecting to Steam (friends in the session carry on)");
-            }
+
 
             foreach (RemoteFriend friend in _host.Friends)
             {
@@ -519,7 +444,7 @@ internal sealed partial class OnlineSession
                 lines.Add(PadLine()); // which pad goes to the host, and what the host reads it as
             }
 
-            if (!_solo && _link.OutOfLobby)
+            if (!_solo && false)
             {
                 lines.Add("   reconnecting to Steam (you're out of the lobby; the game carries on)");
             }
@@ -551,26 +476,19 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>What this PC plays with as a friend, for the status box: "pad" or "keyboard".</summary>
     private string Device() => _localKeyboard != null ? "keyboard" : "pad";
 
     // Steam names, and anything a peer sent, are cleaned before they reach the screen (a name by the label's rules,
     // ScreenName: no typed escape survives into a toast or a prompt). The log never holds a name or a Steam ID: it names
     // players by their tags (D127, OnlineSession.LogTags.cs).
-    private string DisplayNameOf(ulong steamId) => DirectOnly
-        ? ScreenName.Of(_direct?.NameOf(steamId) ?? $"Player {steamId}", 64)
-        : steamId == _self ? "you (one-PC test)" : ScreenName.Of(SteamFriends.GetFriendPersonaName(steamId), 64);
+    private string DisplayNameOf(ulong steamId) => ScreenName.Of(_direct?.NameOf(steamId) ?? "Player", 64);
 
-    /// <summary>The log tags in use now (the lobby's, or this launch's own outside one).</summary>
     private static LogTags Tags => ModLog.Scrub.Tags;
 
-    /// <summary>How a log line names a player: their tag (<c>P#a0c1d2</c>), the same in every PC's log of the lobby.</summary>
     private static string Tag(ulong steamId) => ModLog.Scrub.Tags.Player(steamId);
 
-    /// <summary>How a friend's log lines name their host: its tag ("the host" before there is one).</summary>
     private string HostTag() => _hostSteamId == 0 ? "the host" : Tag(_hostSteamId);
 
-    /// <summary>How the log names the host of a game from the friends list: its tag, or "a friend" when its lobby names no host.</summary>
     private static string GameHostTag(JoinableGame game) => game.HostId != 0 ? Tag(game.HostId) : "a friend";
 }
 #endif

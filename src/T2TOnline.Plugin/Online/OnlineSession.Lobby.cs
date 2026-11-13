@@ -22,7 +22,6 @@ using T2TOnline.Plugin.Match;
 using T2TOnline.Plugin.Startup;
 using T2TOnline.Plugin.NativeLobby;
 using T2TOnline.Plugin.Streaming;
-using T2TOnline.Steam;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -75,13 +74,10 @@ internal sealed partial class OnlineSession
     private TimeSpan _nextGameFacts;
     private TimeSpan _nextHostingToo;
     private TimeSpan _nextHostDevice;
-    private TimeSpan _nextPickerRead;
     private (InputKind Kind, byte Family) _hostDevice = (InputKind.KeyboardMouse, 0);
-    private IReadOnlyList<PickerFriend> _picker = Array.Empty<PickerFriend>();
-    private IReadOnlyList<LobbyListing> _listings = Array.Empty<LobbyListing>();
-    private int _listingsVersion = -1;
-    private int _listingsInvites = -1;
-    private TimeSpan _listingsReadAt = TimeSpan.MinValue;
+    private readonly IReadOnlyList<PickerFriend> _picker = Array.Empty<PickerFriend>();
+    private readonly IReadOnlyList<LobbyListing> _listings = Array.Empty<LobbyListing>();
+    private readonly TimeSpan _listingsReadAt = TimeSpan.MinValue;
     private TitleScreen? _flowTitle;
     private bool _titleSceneArrived;
     private bool _titleReady;
@@ -113,32 +109,23 @@ internal sealed partial class OnlineSession
     private bool _gameWasImplicit;
     private bool _newRunFlagLogged;
     private long _dropped;
-    private bool _heldSaid;
-    private TimeSpan _nextHeldCheck;
     private TimeSpan _pressToJoinBy = TimeSpan.MinValue;
     private TimeSpan _nextPressToJoinLook;
     private TimeSpan _nextLostToast;
     private int _gameFactsMatch;
 
-    /// <summary>The native screens, or null: a session behaves the same with none up. The runtime sets it.</summary>
     public ILobbyScreens? Screens { get; set; }
 
-    /// <summary>What the native screens call: this session's <see cref="ILobbyActions"/>.</summary>
     public ILobbyActions Actions => _actions ??= new LobbyActions(this);
 
-    /// <summary>True while this PC hosts or is in a lobby: the game's onboarding prompt is held off meanwhile (<see cref="TitleCursor"/>).</summary>
     public static bool LobbyUp { get; private set; }
 
-    /// <summary>The game's end of a campaign match, as its <c>EndOfGameContext</c> says (from the progress patch that reads it): run won, run failed or conceded.</summary>
     internal static Action<bool, bool>? RunEndNoted { get; private set; }
 
-    /// <summary>The flow, for the check tour and the panel's reading: never for changing.</summary>
     internal LobbyFlow Flow => _flow;
 
-    /// <summary>A friend's device goes to the host's game only in a play period (the one-PC test has none: it starts with the session).</summary>
     private bool DeviceWithHost => _solo || _playOn;
 
-    /// <summary>Listens for the title's scene: the return's first moment. Once, from the constructor.</summary>
     private void InstallLobbyFlow()
     {
         MelonEvents.OnSceneWasLoaded.Subscribe((_, name) =>
@@ -161,11 +148,9 @@ internal sealed partial class OnlineSession
 
     // ---- Ways in ----
 
-    /// <summary>Every way of hosting: the Steam lobby comes from the flow's <see cref="LobbyEffect.CreateLobby"/>.</summary>
     private void BeginHost(LobbyRoute route)
     {
         BeforeSessionStarts?.Invoke();
-        ArmIceProbe(); // DevTools only (OnlineSession.IceProbe.cs)
         ResetIfStale();
         _route = route;
         _metered = true;
@@ -173,7 +158,6 @@ internal sealed partial class OnlineSession
         Run(_flow.Handle(LobbyEvent.HostPressed, Now));
     }
 
-    /// <summary>Every way of joining: the Steam lobby comes from the flow's <see cref="LobbyEffect.JoinLobby"/>.</summary>
     private void BeginJoin(ulong lobby, string name, LobbyRoute route)
     {
         if (TourRefusesJoin(lobby))
@@ -182,7 +166,6 @@ internal sealed partial class OnlineSession
         }
 
         BeforeSessionStarts?.Invoke();
-        ArmIceProbe(); // DevTools only (OnlineSession.IceProbe.cs)
         ResetIfStale();
         _joinLobby = lobby;
         _joinName = name;
@@ -195,7 +178,6 @@ internal sealed partial class OnlineSession
         Run(_flow.Handle(LobbyEvent.JoinPressed, Now));
     }
 
-    /// <summary>A flow out of step with the link (nothing is in a lobby, and it thinks otherwise) can't start anything: it's ended first.</summary>
     private void ResetIfStale()
     {
         if (_flow.Role != LobbyRole.None && !InLobby)
@@ -205,11 +187,10 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>The Steam lobby refused or never answered: <see cref="LobbyEvent.LobbyFailed"/> with why.</summary>
     private void LobbyCallFailed()
     {
         bool hosting = _flow.Host == LobbyHostState.Creating;
-        _failure = hosting ? LobbyFailure.CreateFailed : _link.LastEnterResponse is int response ? JoinFailures.FromSteamEnter(response) : LobbyFailure.Unreachable;
+        _failure = hosting ? LobbyFailure.CreateFailed : LobbyFailure.Unreachable;
         if (!hosting)
         {
             ModLog.Info(LobbyMeter.JoinFailed(_failure.Value, RowAgeSeconds()));
@@ -218,12 +199,10 @@ internal sealed partial class OnlineSession
         Run(_flow.Handle(LobbyEvent.LobbyFailed, Now));
     }
 
-    /// <summary>The row's age for the join failure's line: how long ago the browser's list last changed, or -1 when it didn't come from a row.</summary>
     private int RowAgeSeconds() => _route == LobbyRoute.Browser && _listingsReadAt != TimeSpan.MinValue ? (int)Math.Max(0, (_clock.Elapsed - _listingsReadAt).TotalSeconds) : -1;
 
     // ---- Every frame ----
 
-    /// <summary>Every frame, after the session's events: the flow's clock, then what the title says, or (friend) whether its game is home.</summary>
     private void UpdateLobbyFlow(long now, TimeSpan elapsed)
     {
         LobbyUp = _flow.Role != LobbyRole.None;
@@ -298,11 +277,9 @@ internal sealed partial class OnlineSession
         if (elapsed >= _nextHostingToo)
         {
             _nextHostingToo = elapsed + HostingTooInterval;
-            NoteHostingToo();
         }
     }
 
-    /// <summary>What's true of the title now, for the flow (<see cref="LobbySignals.TitleEvent"/>), and whether Start can run.</summary>
     private void TitleSignal(long now)
     {
         LobbyTitleView view = ReadTitleView(out TitleScreen? title);
@@ -446,7 +423,6 @@ internal sealed partial class OnlineSession
 
     // ---- The flow's effects ----
 
-    /// <summary>Runs what the flow asks, in order. <paramref name="peer"/>: the friend an event was about. A failure is logged, and the next effect still runs.</summary>
     private void Run(IReadOnlyList<LobbyEffect> effects, ulong peer = 0)
     {
         if (effects.Count == 0)
@@ -507,17 +483,12 @@ internal sealed partial class OnlineSession
                 SayFailure();
                 break;
             case LobbyEffect.CreateLobby:
-                if (DirectOnly)
-                {
+
                     _direct = new DirectNetwork();
                     _direct.Host(ModSettings.DirectPort);
                     _self = _direct.SelfId;
                     _directCreated = true;
-                }
-                else
-                {
-                    _link.Create(MaxLobbyMembers, _clock.Elapsed, TourLobbyPrivate()); // private while a check tour runs (OnlineSession.TourHolds.cs)
-                }
+
                 break;
             case LobbyEffect.StartHosting:
                 try
@@ -561,15 +532,10 @@ internal sealed partial class OnlineSession
                 Screen("back on the Online group", s => s.ShowOnlineGroup());
                 break;
             case LobbyEffect.JoinLobby:
-                if (DirectOnly)
-                {
+
                     _direct = new DirectNetwork();
                     _directConnect = _direct.ConnectAsync(ModSettings.DirectHost, ModSettings.DirectPort, ModSettings.DirectName);
-                }
-                else
-                {
-                    _link.Join(_joinLobby, _joinName, _clock.Elapsed);
-                }
+
                 break;
             case LobbyEffect.SayHello:
                 bool saidHello = false;
@@ -628,10 +594,8 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>A screen's call: the session never depends on one, so a failure is logged and it goes on (<see cref="TryScreens"/>).</summary>
     private void Screen(string what, Action<ILobbyScreens> call) => _ = TryScreens(what, call);
 
-    /// <summary>The remembered failure, on the native screens (the status box when they can't carry it: <see cref="NotifyFailure"/>).</summary>
     private void SayFailure()
     {
         LobbyFailure failure = _failure ?? LobbyFailure.Unknown;
@@ -645,10 +609,6 @@ internal sealed partial class OnlineSession
         NotifyFailure(message, JoinFailures.Message(failure, hostTag, ReleaseVersion.ForScreen(_identity.ModVersion), theirsForLog));
     }
 
-    /// <summary>
-    /// The flow ends with the session, whatever ended it (F7, an error, the host closing, Steam): told first, so screens and the play period's end come before the session's
-    /// own. A reason remembered in <see cref="_failure"/> is said; a plain leave isn't.
-    /// </summary>
     private void FlowLeaving(string reason)
     {
         if (_flow.Role == LobbyRole.None || _flowEnding)
@@ -670,7 +630,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>Everything the session's lobby part keeps, at its end: nothing of it outlives the session.</summary>
     private void ForgetLobby()
     {
         if (_metered)
@@ -705,7 +664,7 @@ internal sealed partial class OnlineSession
         _snapshot = LobbyState.None;
         _snapshotFrame = -1;
         _flowTitle = null;
-        _advert = LobbyAdvert.Default;
+        Advert = LobbyAdvert.Default;
         LobbyUp = false;
         LobbyQuestion.Cancel("the session ended");
         DisposeClosingSettings(TimeSpan.MaxValue); // after an error nothing ticks this any more
@@ -713,15 +672,9 @@ internal sealed partial class OnlineSession
 
     // ---- A friend's two steps ----
 
-    /// <summary>The friend's first step: their device stays theirs, and nothing goes to the host.</summary>
     private void SayDeviceStays(string device) =>
         ModLog.Info($"Lobby: your device stays yours until Start ({device} plays your own game; nothing goes to {HostTag()} until then).");
 
-    /// <summary>
-    /// The host's game is starting: following begins. Whatever of this player's is still open put away (a remapper first, so what it changed is what's read), input chosen again
-    /// (a pad swapped or remapped in the lobby), backup, save guard, run saves skipped, UI lock (all by <c>StartFollowing</c>), the device handed over, prompts pinned. Ends in <see cref="LobbyEvent.PlayReady"/>, or
-    /// <see cref="LobbyEvent.PlayFailed"/>, whose <see cref="LobbyEffect.EndPlay"/> and session's end undo whatever got done.
-    /// </summary>
     private void BeginPlay()
     {
         if (_playOn)
@@ -759,11 +712,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// What this player plays with now, read again: the lobby is their own game, so they may have swapped pads or remapped. Another family goes through the session's pad device
-    /// message (<see cref="SyncPadDevice"/>), another kind through a second hello (the host's <c>MatchInput</c> swaps in place). Nothing to play with now keeps what the hello
-    /// said: following still works, and their pad is looked for (<see cref="WatchLocalPad"/>).
-    /// </summary>
     private void ChooseInputAgain(FriendSession friend)
     {
         InputKind before = _localKeyboard != null ? InputKind.KeyboardMouse : InputKind.Gamepad;
@@ -793,12 +741,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// What's open of this player's own at Start goes, all of it: nothing may be left up that nobody can answer under the lock. Their remapper with its own close (it's Unity UI,
-    /// on no menu's list: left open, it stays over the host's game until they leave); then each menu over the lobby's shell, top first (a prompt over Settings, say). A failure here
-    /// costs a menu left up, never the session. Off the title (their own game, started under a failed shell) nothing: the host's scene takes over, and a match's own menus aren't
-    /// theirs to close. Nor during the title's warm-ups: what's up then is the warm-up's.
-    /// </summary>
     private void CloseOwnMenusForPlay()
     {
         if (!CampaignGame.TitleLoaded() || ExhibitionScreen.PreparingTitleMenus())
@@ -824,7 +766,6 @@ internal sealed partial class OnlineSession
         });
     }
 
-    /// <summary>What's shown over the lobby's shell, top first. With no shell to tell by, only the top one (nothing says what else on the game's list is this player's).</summary>
     private static List<AbstractMenu> MenusOverShell()
     {
         var over = new List<AbstractMenu>();
@@ -855,10 +796,6 @@ internal sealed partial class OnlineSession
         return over;
     }
 
-    /// <summary>
-    /// One menu of this player's at Start: the game's onboarding question with its safe answer (No: nothing starts, and it isn't asked again here); their own Settings or another title
-    /// menu, as its Back would, its files allowed a moment (the guard comes on next, and its close saves them); any other prompt goes unanswered.
-    /// </summary>
     private void CloseOwnMenu(AbstractMenu top)
     {
         string id = MenuGame.MenuId(top);
@@ -906,10 +843,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// The second step's end: BeginPlay's exact reverse, once: following off (the progress flush, the save check, the guard, the lock), the device back, prompts unpinned. The
-    /// friend's session and seat stay: they're in the lobby again. A session's own end does the same steps (<see cref="EndFriendSide"/>).
-    /// </summary>
     private void EndPlay(string reason)
     {
         if (!_playOn)
@@ -943,7 +876,6 @@ internal sealed partial class OnlineSession
         LobbyShell.ReassertFocus("the friend's game is home");
     }
 
-    /// <summary>Friend: the host's campaign messages reach following only; in the lobby they're taken and dropped, not counted as undelivered (the host stops once we say we're home).</summary>
     private bool FriendCampaignMessage(ulong sender, Channel channel, ReadOnlySpan<byte> message, long nowMicros)
     {
         if (_campaignFromHost != null)
@@ -955,7 +887,6 @@ internal sealed partial class OnlineSession
         return true;
     }
 
-    /// <summary>Friend: a welcome (first, again, or after a broken Steam session): the flow decides the rest. The member message always goes: a new session object forgot it.</summary>
     private void FriendWelcomed(bool returning, bool relinked)
     {
         FriendSession friend = _friend!;
@@ -987,10 +918,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// A friend who came into a game in play is told what to press once it's on their screen: its match or map, or the host's menus at the title, which stay. Not at the
-    /// title while the host's match couldn't load here: they were just told their game couldn't keep up, and there's nothing to press into yet (the host's next screen says it).
-    /// </summary>
     private void TickPressToJoin(TimeSpan elapsed)
     {
         if (elapsed < _nextPressToJoinLook || _flow.Friend != LobbyFriendState.Playing)
@@ -1014,7 +941,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>Friend: a new board: the screen's, and the flow's if its phase says so.</summary>
     private void FriendBoardChanged()
     {
         if (_friend?.Board is not { } board)
@@ -1033,7 +959,6 @@ internal sealed partial class OnlineSession
 
     // ---- The host's friends ----
 
-    /// <summary>Host: a friend's hello: seen, with whatever they acked forgotten. They follow once their member message says so.</summary>
     private void HostFriendArrived(ulong steamId)
     {
         _following.Remove(steamId);
@@ -1051,7 +976,6 @@ internal sealed partial class OnlineSession
         Run(_flow.Handle(LobbyEvent.FriendGone, Now, peer: steamId), steamId);
     }
 
-    /// <summary>Host: what a friend says of themselves: an ack, and once they're home, the campaign link is theirs no more until the next Start.</summary>
     private void HostMemberSays(ulong steamId, string tag, in LobbyMemberMessage member, long now)
     {
         _nextBoard = TimeSpan.Zero;
@@ -1069,7 +993,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>Host: the flow's <see cref="LobbyEffect.FriendFollowing"/>: only now do they get what a late friend gets.</summary>
     private void HostFriendFollows(ulong steamId)
     {
         _following.Add(steamId);
@@ -1081,10 +1004,8 @@ internal sealed partial class OnlineSession
         _campaign.FriendJoined(steamId);
     }
 
-    /// <summary>Host: how long a friend's seat is kept (Left's rule, <see cref="LobbyTiming.KeepSeatMicros"/>; a game keeps it <see cref="ParkFor"/>).</summary>
     private TimeSpan KeepSeatFor(LeaveReason reason) => TimeSpan.FromTicks(LobbyTiming.KeepSeatMicros(_flow.Host, reason) * (TimeSpan.TicksPerMillisecond / 1000));
 
-    /// <summary>Friends become game players at Start, in seat order, as if each pressed their join button. The game's own limit is said, and they stay on their virtual pad to press later.</summary>
     private void AssignGamePlayers()
     {
         Il2CppControllerConnection.RewiredPlayerInputAssigner? assigner = Il2CppControllerConnection.RewiredPlayerInputAssigner.Instance;
@@ -1119,10 +1040,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// Who turned up in the Steam lobby and has no seat yet (<c>Lobby: X is arriving</c>), and who's stopped arriving. Not someone who
-    /// has just said goodbye while Steam's list still names them (<see cref="LeavingMembers"/>).
-    /// </summary>
     private void NoteArrivals()
     {
         if (_host == null)
@@ -1143,30 +1060,10 @@ internal sealed partial class OnlineSession
         _arriving.RemoveWhere(id => Array.IndexOf(LobbyMembers, id) < 0);
     }
 
-    /// <summary>Someone this host won't seat (removed, or refused for a reason their last hello gave): still in the Steam lobby they aren't arriving.</summary>
     private bool IsRefused(ulong steamId) => _removed.Contains(steamId) || _refusals.ContainsKey(steamId);
-
-    /// <summary>The other half of two friends both hosting: a friend's game is in another lobby while this one is alone.</summary>
-    private void NoteHostingToo()
-    {
-        if (_host == null || _pads.Count > 0 || LobbyId == 0)
-        {
-            return;
-        }
-
-        foreach (FriendLobby lobby in SteamFriendsLobbies.FindFriendLobbies(SteamRuntime.AppId))
-        {
-            if (lobby.LobbySteamId != LobbyId && _hostingToo.TryAdd(lobby.FriendSteamId, lobby.PersonaName))
-            {
-                ModLog.Info($"Lobby: friend {Tag(lobby.FriendSteamId)} is hosting too (lobby {Tags.Lobby(lobby.LobbySteamId)}).");
-                NotifyAbout(lobby.FriendSteamId, NoticeId.HostingToo, SafeText.Clean(lobby.PersonaName, 32));
-            }
-        }
-    }
 
     // ---- The board ----
 
-    /// <summary>The board from the session's real inputs, out to whoever needs it (idempotent, rate-limited per friend), and the lobby's advert kept current.</summary>
     private void PublishBoardNow(long now)
     {
         if (_host == null || _board == null)
@@ -1183,7 +1080,7 @@ internal sealed partial class OnlineSession
             board.Phase is LobbyPhase.Playing or LobbyPhase.Starting ? ListedState.Playing : ListedState.Lobby,
             _lobbyMode == LobbyMode.QuickGame ? ListedMode.Quick : ListedMode.Campaign,
             _lobbyMode == LobbyMode.Campaign && _saveRow.HasRun ? new ListedSave(_saveRow.SquadId, _saveRow.Act, _saveRow.Floor) : null);
-        if (advert != _advert)
+        if (advert != Advert)
         {
             Advert = advert;
         }
@@ -1278,7 +1175,6 @@ internal sealed partial class OnlineSession
         });
     }
 
-    /// <summary>The chosen slot's row, read again every few seconds and at once after a change (its reading is cached on the file's stamp).</summary>
     private void ReadSaveRow(TimeSpan elapsed)
     {
         if (elapsed < _nextSaveRead)
@@ -1298,7 +1194,6 @@ internal sealed partial class OnlineSession
         LobbySignals.Clamp(info.Floor),
         info.SavedAt == DateTime.MinValue ? 0 : new DateTimeOffset(info.SavedAt).ToUnixTimeSeconds());
 
-    /// <summary>The icon on the host's own seat, read only where a seat is drawn: nothing in a match, and nothing of a pad's maps or the log's (<see cref="LocalPad.PeekDeviceType"/>).</summary>
     private void ReadHostDevice(TimeSpan elapsed)
     {
         if (elapsed < _nextHostDevice || _flow.Host is not (LobbyHostState.Open or LobbyHostState.Counting))
@@ -1315,10 +1210,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>
-    /// Friend, twice a second in the lobby: their pad going is said, as the host's is (<see cref="ReadHostDevice"/>). Nothing else is done: it's their own game's pad until Start, and the
-    /// game takes it as a new pad when it's back. <see cref="BeginPlay"/> takes whichever pad is connected then, so a pad that comes back as a new joystick needs nothing from here.
-    /// </summary>
     private void WatchLobbyPad(TimeSpan elapsed)
     {
         if (DeviceWithHost || _localPad == null || elapsed < _nextPadSearch)
@@ -1338,7 +1229,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>A pad going in the lobby costs nothing (the cursor and the seat stay), but a press does nothing until it's back or another is pressed: the toast says so.</summary>
     private void PadWentInLobby()
     {
         ModLog.Info("Lobby: your pad disconnected; nothing's lost (your seat and the lobby's cursor stay).");
@@ -1347,7 +1237,6 @@ internal sealed partial class OnlineSession
 
     // ---- Start and the game's own calls ----
 
-    /// <summary>The lobby's Start: the not-here rule, then the countdown, then the barrier; the game's call comes from the flow.</summary>
     private void StartFromLobby(bool newRun, bool anyway)
     {
         long now = Now;
@@ -1386,10 +1275,6 @@ internal sealed partial class OnlineSession
         Run(_flow.Handle(LobbyEvent.CancelPressed, Now));
     }
 
-    /// <summary>
-    /// The game's own start, called directly (<c>PerformButtonClickCallback</c> refuses with the shell on the title's list, and the shell stays under the game's flow). Waits for
-    /// <c>RunSync.ReadyToStart</c> a moment if a refresh is running; never called on anything but an idle title.
-    /// </summary>
     private void TryCallGameStart(TimeSpan elapsed)
     {
         if (_flow.Host != LobbyHostState.GameFlow)
@@ -1456,10 +1341,6 @@ internal sealed partial class OnlineSession
 
     // ---- The return ----
 
-    /// <summary>
-    /// The game's "open the squad screen at the title" flag (<c>RunEndHelper.EndRun</c> sets it just before its scene load; the title reads it frames later, after its warm-ups;
-    /// verified in the game's code), cleared every frame while hosting a lobby: back from a run means the lobby.
-    /// </summary>
     private void ClearNewRunFlag()
     {
         if (!_flow.KeepsNewRunFlagClear || !Il2CppTape2Tape.CampaignUtil.startNewRunImmediately)
@@ -1475,7 +1356,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>Read twice a second while a game runs, and held: what the game reports for the ribbon, nothing guessed.</summary>
     private void ReadGameFacts()
     {
         if (_flow.Host is not (LobbyHostState.GameFlow or LobbyHostState.InGame))
@@ -1526,7 +1406,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>The ribbon, once the title has the slot back (a run left from the map's menu is still in it).</summary>
     private void SettleResult()
     {
         _ready = false; // the host's own mark too: it was about the last game
@@ -1539,7 +1418,6 @@ internal sealed partial class OnlineSession
         ModLog.Info($"Lobby: back at the lobby ({(_result.Kind == LobbyResultKind.None ? "no result to show: the game reported none" : $"{_result.Kind} {_result.First}-{_result.Second}")}).");
     }
 
-    /// <summary>What the game's end of a campaign match said: a run won or lost (<c>EndOfGameContext</c>), from the patch that already reads it.</summary>
     internal void NoteCampaignEnd(bool runWon, bool runFailed)
     {
         if (runWon || runFailed)
@@ -1550,7 +1428,6 @@ internal sealed partial class OnlineSession
 
     // ---- What the screens read ----
 
-    /// <summary>What the lobby's screen draws now: made at most once a frame.</summary>
     internal LobbyState Snapshot()
     {
         if (_flow.Role == LobbyRole.None)
@@ -1586,16 +1463,14 @@ internal sealed partial class OnlineSession
             TitleReady = _titleReady,
             WaitingForEveryone = _flow.IsWaitingForEveryone,
             Language = LanguageIndex(),
-            NameOf = static (id, board) => SteamFriends.GetFriendPersonaName(id),
+            NameOf = (id, board) => _direct?.NameOf(id) ?? board,
             CanDraw = NativeLobby.LobbyScreens.CanDraw,
         });
         return _snapshot;
     }
 
-    /// <summary>This PC's language for the lobby's lines: English when the game's is one the words don't know (the same rule as the words in the game's source).</summary>
     private static int LanguageIndex() => NativeLobby.LobbyLocalization.Language();
 
-    /// <summary>Why Online can't be used now: <see cref="Ready"/>'s reasons as words and a button.</summary>
     private FailureMessage? WhyNotOnline()
     {
         if (Campaign.SaveBackups.BlocksSessions(out _))
@@ -1614,7 +1489,7 @@ internal sealed partial class OnlineSession
             return JoinFailures.Message(LobbyFailure.OnlineBroken);
         }
 
-        return _self != 0 ? null : JoinFailures.Message(_started ? SteamOffFailure : LobbyFailure.SteamWaiting);
+        return _self != 0 ? null : JoinFailures.Message(LobbyFailure.OnlineOff);
     }
 
     private static LobbySaveRow[] SlotRows()
@@ -1681,33 +1556,6 @@ internal sealed partial class OnlineSession
         _nextBoard = TimeSpan.Zero;
     }
 
-    private bool InviteFromLobby(ulong friend)
-    {
-        // A press that lands on a friend's row mustn't reach a real person's Steam (OnlineSession.TourHolds.cs).
-        if (TourRefusesInvite("an invite was pressed"))
-        {
-            return false;
-        }
-
-        string name = DisplayNameOf(friend);
-        bool sent = InviteFriend(friend);
-        if (sent)
-        {
-            _invited[friend] = (name, _clock.Elapsed + InviteMarkFor);
-            _nextBoard = TimeSpan.Zero;
-            ModLog.Info($"Invite: sent to {Tag(friend)}.");
-            NotifyAbout(friend, NoticeId.InviteSent, name);
-        }
-        else
-        {
-            ModLog.Info($"Invite: couldn't send to {Tag(friend)}.");
-            NotifyAbout(friend, NoticeId.InviteFailed, name);
-        }
-
-        return sent;
-    }
-
-    /// <summary>Host: a player or kept seat goes, refused for the session. The screen has asked.</summary>
     private void RemoveFromLobby(ulong boardId)
     {
         if (_host == null || boardId == _self)
@@ -1730,7 +1578,6 @@ internal sealed partial class OnlineSession
         }
     }
 
-    /// <summary>This PC's own Settings from the lobby: the game's, with no guard: it's their own game until Start. Not while a Start runs.</summary>
     private void OpenOwnSettingsFromLobby()
     {
         if (_playOn || _flow.Host is not (LobbyHostState.Idle or LobbyHostState.Open))
@@ -1750,76 +1597,12 @@ internal sealed partial class OnlineSession
         title.LaunchSettings();
     }
 
-    private IReadOnlyList<LobbyListing> ListingsNow()
-    {
-        // An invite that arrives or lapses changes a row (InvitedUs) with no change to the list.
-        if (_listingsVersion != _browserVersion || _listingsInvites != _invitesVersion)
-        {
-            _listingsInvites = _invitesVersion;
-            _listingsVersion = _browserVersion;
-            _listingsReadAt = _clock.Elapsed;
-            var rows = new List<LobbyListing>(_browser.Listings.Count);
-            int language = LanguageIndex(); // read from the game once, not once a row
-            foreach (SteamLobbyListing listing in _browser.Listings)
-            {
-                rows.Add(new LobbyListing
-                {
-                    LobbyId = listing.LobbyId,
-                    HostId = listing.HostId,
-                    HostName = DisplayName.Clean(listing.HostId != 0 ? listing.HostName : string.Join(", ", listing.FriendNames), rows.Count + 1, language, NativeLobby.LobbyScreens.CanDraw),
-                    Players = listing.Players is > 0 and <= MaxLobbyMembers ? listing.Players : listing.FriendsSeen,
-                    MaxPlayers = MaxLobbyMembers,
-                    State = listing.State switch { ListedState.Lobby => ListingState.InLobby, ListedState.Playing => ListingState.InGame, _ => ListingState.Unknown },
-                    Mode = listing.Mode switch { ListedMode.Campaign => LobbyMode.Campaign, ListedMode.Quick => LobbyMode.QuickGame, _ => null },
-                    Save = listing.Save is { } save ? new LobbySaveRow(0, true, save.Squad, LobbySignals.Clamp(save.Act), LobbySignals.Clamp(save.Floor), 0) : LobbySaveRow.None,
-                    Protocol = int.TryParse(listing.Protocol, NumberStyles.None, CultureInfo.InvariantCulture, out int protocol) ? protocol : -1,
-                    Build = listing.Build,
-                    ModVersion = SafeText.Clean(listing.ModVersion, 32),
-                    PingMs = listing.PingMs,
-                    InvitedUs = SteamInviteBook.Shared.IsInvited(listing.LobbyId, _clock.Elapsed),
-                }.WithBrowserAnswer(listing.Answer == ListingAnswer.Answered, listing.Answer == ListingAnswer.NoAnswer));
-            }
-
-            _listings = rows;
-        }
-
-        return _listings;
-    }
-
-    private IReadOnlyList<PickerFriend> FriendsNow()
-    {
-        TimeSpan elapsed = _clock.Elapsed;
-        if (elapsed >= _nextPickerRead)
-        {
-            _nextPickerRead = elapsed + PickerInterval;
-            IReadOnlyList<SteamPickerFriend> friends = SteamFriendsPicker.Read(SteamRuntime.AppId);
-            var rows = new PickerFriend[friends.Count];
-            int language = LanguageIndex(); // read from the game once, not once a friend
-            for (int i = 0; i < friends.Count; i++)
-            {
-                SteamPickerFriend friend = friends[i];
-                PickerActivity activity = friend.Activity switch
-                {
-                    SteamFriendActivity.InThisGame or SteamFriendActivity.InThisGameLobby => PickerActivity.PlayingT2T,
-                    SteamFriendActivity.InOtherGame => PickerActivity.OtherGame,
-                    _ => PickerActivity.Online,
-                };
-                rows[i] = new PickerFriend(friend.SteamId, DisplayName.Clean(friend.Name, i + 1, language, NativeLobby.LobbyScreens.CanDraw), activity, _pads.ContainsKey(friend.SteamId) || Array.IndexOf(LobbyMembers, friend.SteamId) >= 0);
-            }
-
-            _picker = rows;
-        }
-
-        return _picker;
-    }
-
     private void HostFromRow()
     {
         _nextSaveRead = TimeSpan.Zero;
         HostGameCore(LobbyRoute.HostRow);
     }
 
-    /// <summary>What the native screens call: the session's own methods under the seam's names (<see cref="ILobbyActions"/>).</summary>
     private sealed class LobbyActions : ILobbyActions
     {
         private readonly OnlineSession _session;
@@ -1842,14 +1625,15 @@ internal sealed partial class OnlineSession
 
         public void JoinLobby(ulong lobby) => _session.Guarded("Join Lobby", () =>
         {
-            if (DirectOnly)
-            {
+
+                if (!_session.ChooseInput(out _, out _))
+                {
+                    _session.Screen("the input device failure", s => s.ShowFailure(JoinFailures.Message(LobbyFailure.NoController)));
+                    return;
+                }
+
                 _session.BeginJoin(1, "Host", LobbyRoute.Browser);
-            }
-            else
-            {
-                _session.JoinGameCore(lobby, LobbyRoute.Browser);
-            }
+
         });
 
         public void CancelJoin() => _session.Guarded("Cancel the join", () => _session.LeaveAll("the join was cancelled"));
@@ -1874,29 +1658,19 @@ internal sealed partial class OnlineSession
             _session._nextBoard = TimeSpan.Zero;
         }
 
-        public bool Invite(ulong friend) => _session.InviteFromLobby(friend);
+        public bool Invite(ulong friend) => false;
 
-        public bool OpenInviteOverlay() => _session.InviteFriends().Opened;
+        public bool OpenInviteOverlay() => false;
 
-        public bool OpenProfile(ulong steamId) => OnlineSession.OpenProfile(_session.FromBoardId(steamId)) == SteamOverlayResult.Opened;
+        public bool OpenProfile(ulong steamId) => false;
 
         public void Remove(ulong steamId) => _session.RemoveFromLobby(steamId);
 
         public void OpenOwnSettings() => _session.Guarded("Own Settings", _session.OpenOwnSettingsFromLobby);
 
-        public void SetBrowserOpen(bool open)
-        {
-            if (open)
-            {
-                _session.OpenBrowser();
-            }
-            else
-            {
-                _session.CloseBrowser();
-            }
-        }
+        public void SetBrowserOpen(bool open) { }
 
-        public IReadOnlyList<LobbyListing> Listings() => _session.ListingsNow();
+        public IReadOnlyList<LobbyListing> Listings() => Array.Empty<LobbyListing>();
 
         public void RefreshListings()
         {
@@ -1904,12 +1678,11 @@ internal sealed partial class OnlineSession
             _session.FindGames();
         }
 
-        public IReadOnlyList<PickerFriend> Friends() => _session.FriendsNow();
+        public IReadOnlyList<PickerFriend> Friends() => Array.Empty<PickerFriend>();
     }
 
     // ---- The check tour's own reach (developer only) ----
 
-    /// <summary>The tour's question: is a friend's play period off: no lock, no campaign following, no guard for it, no device taken, no prompt pin? Empty when all's clear, else what's stuck.</summary>
     internal string TourStuckLine()
     {
         var stuck = new List<string>();
@@ -1946,10 +1719,6 @@ internal sealed partial class OnlineSession
         return string.Join(", ", stuck);
     }
 
-    /// <summary>
-    /// The tour's solo run of a friend's two steps, with no host: the input chosen, following started, the device taken, prompts pinned; then all of it given back by
-    /// <see cref="EndPlay"/>. No session, no lobby, nothing sent. What it takes and gives back are the real things, and a stuck one is the worst failure here.
-    /// </summary>
     internal bool TourBeginPlay(out string problem)
     {
         problem = string.Empty;
@@ -1974,7 +1743,6 @@ internal sealed partial class OnlineSession
         return true;
     }
 
-    /// <summary>Ends <see cref="TourBeginPlay"/>.</summary>
     internal void TourEndPlay()
     {
         EndPlay("the check tour's play period ended");
@@ -1985,28 +1753,20 @@ internal sealed partial class OnlineSession
         _hostSteamId = 0;
     }
 
-    /// <summary>The session's clock, for the tour's questions to the flow.</summary>
     internal long TourNow() => Now;
 
-    /// <summary>The tour: how many times the mode really changed, to the press: a state read at 10 Hz can't count them.</summary>
     internal int TourModeChanges { get; private set; }
 
-    /// <summary>The tour: how many times the Join list's Refresh really ran, to the press.</summary>
     internal int TourRefreshes { get; private set; }
 
-    /// <summary>The tour: as a friend's game is when its host closed in a match: on its way out of a match for the title, with a prompt waiting to be read.</summary>
     internal bool TourLeavingForTitle { get; set; }
 
-    /// <summary>The tour: when set, each notice told, in order.</summary>
     internal List<NoticeId>? TourNotices { get; set; }
 
-    /// <summary>The ribbon's way in, proven by the tour with the game's numbers as read: the match counts as ended (a real end would save stats and unlock things).</summary>
     internal void TourMarkMatchEnded() => _gameFacts = _gameFacts with { MatchEnded = true };
 
-    /// <summary>The tour's real failure: a join of a lobby that isn't there, as an invite's would go. Steam answers, and it fails as any join does.</summary>
     internal void TourJoinNowhere() => Guarded("the tour's join", () => BeginJoin(NowhereLobby, "the check tour", LobbyRoute.Panel));
 
-    /// <summary>The tour's way out, whatever it left: the session ended as a press would.</summary>
     internal void TourLeave() => Guarded("the tour's leave", () =>
     {
         if (_playOn)

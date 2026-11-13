@@ -132,7 +132,7 @@ internal static class ModSettings
     /// can see yours. Read at start-up. Read from its entry alone: a check tour can't change it, even in memory
     /// (<see cref="TourSettingHold"/>).
     /// </summary>
-    public static bool AllowDirectConnections => Entry<bool>(nameof(AllowDirectConnections))?.Value ?? false;
+    public static bool AllowDirectConnections => false; // The retired Steam relay preference is never active.
 
     /// <summary>The address entered by a client for the direct host.</summary>
     public static string DirectHost => SafeText.Clean(Entry<string>(nameof(DirectHost))?.Value?.Trim(), 128);
@@ -453,7 +453,6 @@ internal static class ModSettings
         category.CreateEntry(nameof(NativeLobby), true, "Native lobby", SettingDescriptions.NativeLobby);
         category.CreateEntry(nameof(OnlineInput), nameof(OnlineInputChoice.Auto), "Online input", SettingDescriptions.OnlineInput);
         category.CreateEntry(nameof(CoopSlot), 1, "Co-op save slot", SettingDescriptions.CoopSlot);
-        category.CreateEntry(nameof(AllowDirectConnections), false, "Allow direct connections", SettingDescriptions.AllowDirectConnections);
         category.CreateEntry(nameof(DirectHost), "127.0.0.1", "Direct host IP", "The IP used by Join Direct.");
         category.CreateEntry(nameof(DirectName), "Player", "Direct player name", "The name other players see in a direct session.");
 

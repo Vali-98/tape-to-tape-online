@@ -180,10 +180,10 @@ internal static class ModLog
     /// A line from the Steam library (<c>T2TOnline.Steam</c>), which writes what other players' Steam data says: every
     /// control character, line breaks included, is neutralised first, so it can't forge a line.
     /// </summary>
-    public static void SteamInfo(string message) => Info(LogScrub.NeutraliseControls(message ?? string.Empty, keepLineBreaks: false));
 
-    /// <summary>A warning from the Steam library, cleaned as <see cref="SteamInfo"/> is.</summary>
-    public static void SteamWarn(string message) => Warn(LogScrub.NeutraliseControls(message ?? string.Empty, keepLineBreaks: false));
+
+    /// <summary>A warning from the Steam library, cleaned as the log scrubber is.</summary>
+
 
     /// <summary>
     /// A breadcrumb for the session file only (not the console): written before a step that could take the game down

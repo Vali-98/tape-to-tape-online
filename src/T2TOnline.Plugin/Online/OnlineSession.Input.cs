@@ -94,7 +94,7 @@ internal sealed partial class OnlineSession
             }
         }
 
-        if (_friendTransport is not { Cut: true })
+        if (_direct is not { Cut: true })
         {
             (ulong held, ulong pressed) = keyboard.Read();
             MySettingsKeys(ref held, ref pressed); // My Settings' key or click, kept from the host (OnlineSession.MySettings.cs)

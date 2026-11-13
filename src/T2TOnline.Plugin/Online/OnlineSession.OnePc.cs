@@ -45,7 +45,7 @@ internal sealed partial class OnlineSession
     /// <summary>Who's in the Steam lobby, for the board: this PC is the host there, and the one-PC test's friend, until seated, is arriving as anyone in the lobby with no seat is.</summary>
     private ulong[] BoardMembers()
     {
-        ulong[] members = _link.Members;
+        ulong[] members = LobbyMembers;
         if (!_solo || _pads.ContainsKey(_self) || _parked.ContainsKey(_self))
         {
             return members;
@@ -170,9 +170,9 @@ internal sealed partial class OnlineSession
     internal void TourLetHelloGo()
     {
         _tourHoldHello = false;
-        if (_friendTransport != null && _dropUntil == TimeSpan.MinValue)
+        if (_direct != null && _dropUntil == TimeSpan.MinValue)
         {
-            _friendTransport.Cut = false;
+            _direct.Cut = false;
         }
     }
 

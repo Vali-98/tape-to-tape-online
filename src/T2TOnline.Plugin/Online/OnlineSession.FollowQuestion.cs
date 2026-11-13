@@ -174,7 +174,7 @@ internal sealed partial class OnlineSession
         switch (answer)
         {
             case FollowAnswer.TryAgain:
-                ulong lobby = _link.Id;
+                ulong lobby = LobbyId;
                 string host = _hostName;
                 ModLog.Info($"Lobby: the question about {HostTag()}'s match: Try again: leaving, then joining lobby {Tags.Lobby(lobby)} again from the Join list once this game is home.");
                 LeaveAll("leaving to join again: the host's match couldn't load here"); // its end gives the lent device back (EndFollowQuestion)

@@ -5,7 +5,6 @@ using T2TOnline.Core.Diagnostics;
 using T2TOnline.Core.Lobby;
 using T2TOnline.Core.Protocol;
 using T2TOnline.Plugin.Diagnostics;
-using T2TOnline.Steam;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -28,51 +27,23 @@ internal sealed partial class OnlineSession
     /// Every persona name Steam gives the mod is registered with the log's backstop, and the Steam library's own lines name
     /// players and lobbies by the tags in use.
     /// </summary>
-    private static void InstallLogTags()
-    {
-        SteamFriends.NameRead = ModLog.RegisterName;
-        SteamLogTags.PlayerTag = Tag;
-        SteamLogTags.LobbyTag = static lobby => ModLog.Scrub.Tags.Lobby(lobby);
-    }
+
 
     /// <summary>Host: a new hosting session's key, used from now on and published with the lobby data.</summary>
     private void NewLogTagKey()
     {
         _logKey = LogTags.NewKey();
-        UseLogTags(new LogTags(_logKey, shared: true), _link.Id, _self);
+        UseLogTags(new LogTags(_logKey, shared: true), LobbyId, _self);
     }
 
     /// <summary>Host: the hosting session's key goes up with the lobby data (a refusal is logged without the value).</summary>
-    private void PublishLogTagKey(ulong lobby)
-    {
-        if (_logKey != null)
-        {
-            SetLobbyData(lobby, LobbyDataKeys.LogTag, LogTags.ToHex(_logKey));
-        }
-    }
+
 
     /// <summary>
     /// Friend: the host's key from the lobby data (untrusted: exactly 32 hex digits), or this launch's own when there's none.
     /// A host (the one-PC test's friend joins its own lobby) keeps its own.
     /// </summary>
-    private void ReadLogTagKey(ulong lobby, ulong host)
-    {
-        if (_host != null)
-        {
-            return;
-        }
 
-        string published = SteamLobbies.GetLobbyData(lobby, LobbyDataKeys.LogTag);
-        if (LogTags.TryParseKey(published, out byte[] key))
-        {
-            UseLogTags(new LogTags(key, shared: true), lobby, host);
-            return;
-        }
-
-        UseLogTags(ModLog.LaunchTags, lobby, host);
-        ModLog.Warn("Log tags: the host's lobby " + (published.Length == 0 ? "has no log tag key (an older T2T Online?)" : "has a log tag key that isn't 32 hex digits") +
-            ", so tags here won't match the host's log.");
-    }
 
     /// <summary>
     /// Members as the lobby lists them (both PCs see the same list): the tags widen if two collide, each member's name shape
@@ -86,12 +57,12 @@ internal sealed partial class OnlineSession
         }
 
         LogTags tags = ModLog.Scrub.Tags;
-        if (_link.Id != 0 && _link.Id != _taggedLobby)
+        if (LobbyId != 0 && LobbyId != _taggedLobby)
         {
-            UseLogTags(tags, _link.Id, _taggedHost);
+            UseLogTags(tags, LobbyId, _taggedHost);
         }
 
-        ulong[] members = _link.Members;
+        ulong[] members = LobbyMembers;
         if (!SameMembers(members, _taggedMembers))
         {
             _taggedMembers = members;
@@ -118,7 +89,7 @@ internal sealed partial class OnlineSession
     /// </summary>
     private void RegisterBoardNames(LobbyBoardMessage board)
     {
-        ulong[] members = _link.Members.Length > 0 ? _link.Members : SteamLobbies.GetMembers(_link.Id);
+        ulong[] members = LobbyMembers;
         foreach (LobbyBoardSeat seat in board.Seats)
         {
             if (Array.IndexOf(members, seat.SteamId) >= 0)
@@ -184,7 +155,7 @@ internal sealed partial class OnlineSession
     /// <summary>A member's name shape, once per lobby; a name Steam doesn't know yet is tried again at the next poll.</summary>
     private void DescribeName(LogTags tags, ulong member)
     {
-        string name = member == _self ? SteamFriends.GetPersonaName() : SteamFriends.GetFriendPersonaName(member);
+        string name = DisplayNameOf(member);
         if (name.Length == 0 || name == DisplayName.SteamUnknown)
         {
             return;

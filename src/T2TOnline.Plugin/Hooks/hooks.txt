@@ -809,12 +809,6 @@ Michsky.LSS.LoadingScreenManager::isStartingLoad
 # A restored file still waiting for Steam Cloud goes there only while Steam's copy is the one the restore replaced (v1):
 # Steam's copy is read with the game's own Facepunch layer after the checks SteamService.Load
 # makes first (the client valid, cloud saves on), at a restore and before a later start's first push. Nothing is patched.
-Steamworks.SteamClient::IsValid  # read only
-Steamworks.SteamRemoteStorage::IsCloudEnabled  # read only (its getter is folded with SteamService.get_CloudSavesEnabled)
-Steamworks.SteamRemoteStorage::FileExists  # called only
-Steamworks.SteamRemoteStorage::FileSize  # called only
-Steamworks.SteamRemoteStorage::FileRead  # called only
-Steamworks.SteamRemoteStorage::FileTime  # called only (it returns a DateTime: calling is fine, D51)
 System.DateTime::_dateData  # read only: the ticks of the time Steam gives its copy
 # Run sync's own looks at the game: the title's scene by name, the title scene's loading screen among every one loaded, and the
 # game's run load awaited frame by frame (a UniTask is called and polled, never patched; the game's memory of its last load is
@@ -2655,19 +2649,12 @@ Rewired.Controller::hardwareName  # read: the pad's hardware name on the tab and
 # owns Steam's callback dispatch (GameplayProjectInstaller.Update -> SteamService.Update -> Dispatch.Frame, main thread,
 # Steam started without async callbacks), so the mod adds a handler to the two Facepunch events Steam's join callbacks
 # raise (the game never subscribes to them); nothing is patched. Each handler reads the lobby and the friend it came from.
-Steamworks.SteamFriends::add_OnGameLobbyJoinRequested  # called only: an invite accepted, or Join Game on a friend in a lobby
-Steamworks.SteamFriends::add_OnGameRichPresenceJoinRequested  # called only: Join Game on a friend whose rich presence has "connect"
-Steamworks.Data.Lobby::Id  # read only (the property): the lobby an invite is for
-Steamworks.Friend::Id  # read only: the friend a request came through
-Steamworks.SteamId::Value  # read only
 # A game Steam starts for an invite has +connect_lobby <id> on its command line (the game itself never reads it: Heathen's
 # CommandLine.GetSteamLobbyInvite has no callers). Read with the mod's runtime, and with the game's as a second opinion.
 System.Environment::GetCommandLineArgs  # called only
 # Two more Facepunch events for the native lobby (Online/SteamJoinListener.cs), heard as the join events above are:
 # the browser marks the game a delivered invite is for "Invited" (SteamInviteBook), and the lobby leaves the pad alone while
 # Steam's overlay is up (SteamOverlayWatch). Lobby::Id, Friend::Id and SteamId::Value above are read here too.
-Steamworks.SteamMatchmaking::add_OnLobbyInvite  # called only: Steam delivered an invite to a lobby (the friends browser marks that game Invited)
-Steamworks.SteamFriends::add_OnGameOverlayActivated  # called only: the overlay opened or closed over the game
 # Steam avatars (NativeLobby/AvatarCache.cs): one RGBA32 texture per avatar, from the pixels Steam gives through the
 # flat API (the pixels never pass through the game's code). Object::hideFlags and Object::Destroy are listed above.
 UnityEngine.Texture2D::.ctor  # called only: (width, height, TextureFormat.RGBA32, mipChain false)

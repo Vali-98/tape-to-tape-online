@@ -22,7 +22,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\T2TOnline.Core\T2TOnline.Core.csproj" />
-    <ProjectReference Include="..\T2TOnline.Steam\T2TOnline.Steam.csproj" />
   </ItemGroup>
 
   <ItemGroup>

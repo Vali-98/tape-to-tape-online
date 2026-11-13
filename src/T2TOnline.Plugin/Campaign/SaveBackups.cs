@@ -8,7 +8,6 @@ using System.Text;
 using System.Threading;
 using Il2Cpp;
 using Il2CppPlatformService;
-using Il2CppPort;
 using T2TOnline.Core.Campaign;
 using T2TOnline.Core.Lobby;
 using T2TOnline.Plugin.Client;
@@ -915,82 +914,10 @@ internal static class SaveBackups
     /// changed since (the game saved it, which also sent it), one Steam already holds, and every file of a restore that
     /// yields to another device's newer saves leave the list, and the load goes on. Never throws.
     /// </summary>
-    public static bool KeepRestoredFile(SteamService service, string file)
+public static bool KeepRestoredFile(SteamService service, string file)
     {
-        try
-        {
-            CloudPushList? list;
-            lock (CloudGate)
-            {
-                list = _cloud;
-            }
-
-            if (list?.Find(file) == null)
-            {
-                return false;
-            }
-
-            if (list.Judge(file, LocalHash(file)) != CloudPushState.Restored)
-            {
-                Drop(file, "it changed since it was restored (the game saved it, which also sends it to Steam Cloud)");
-                return false;
-            }
-
-            if (SaveGuard.Refusing || RestartNeeded)
-            {
-                // A push now would be refused (and reported as done): the local file stays, and it's sent later.
-                bool first;
-                lock (CloudGate)
-                {
-                    first = KeptNoted.Add(file);
-                }
-
-                if (first)
-                {
-                    ModLog.Info($"Backups: the game loaded {file} while save writes are refused; the restored file is kept and sent to Steam Cloud at a later start.");
-                }
-
-                return true;
-            }
-
-            switch (Choice(file).Verdict)
-            {
-                case CloudPushVerdict.Yield:
-                    return false; // off the list: the game loads Steam Cloud's copy
-                case CloudPushVerdict.AlreadyThere:
-                    Drop(file, "Steam Cloud already holds the restored copy, so the game's load writes the same bytes");
-                    return false;
-                case CloudPushVerdict.KeepLocal:
-                    return true; // not sent over a copy that couldn't be read; checked again at the next start
-            }
-
-            bool pushed;
-            try
-            {
-                pushed = service.Save(file);
-            }
-            catch (Exception ex)
-            {
-                ModLog.Warn($"Backups: sending the restored {file} to Steam Cloud failed ({CampaignFiles.ErrorText(ex)}).");
-                pushed = false;
-            }
-
-            if (pushed)
-            {
-                Drop(file, $"sent to Steam Cloud as the game loaded it (restored from backups/{LogName(list.Entry(file)?.Backup ?? list.Backup)}; the load kept the restored file)");
-            }
-            else
-            {
-                NotSent(file, list.Entry(file)?.Backup ?? list.Backup, "the game keeps the restored file, and Steam's copy isn't loaded over it");
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            ModLog.Warn($"Backups: checking {file} against the restored files failed ({ex.GetType().Name}); the game loads it as usual.");
-            return false;
-        }
+        // Direct sessions preserve the local restore; no remote account is read or written.
+        return true;
     }
 
     /// <summary>
@@ -1179,22 +1106,10 @@ internal static class SaveBackups
     /// took it. False, not sent, while the save guard refuses save writes: its refusal of <c>SteamService.Save</c> reports
     /// success, and a file taken for sent leaves the list. Never throws.
     /// </summary>
-    private static bool Push(string file)
+private static bool Push(string file)
     {
-        if (SaveGuard.Refusing)
-        {
-            return false;
-        }
-
-        try
-        {
-            return StorageUtils.SaveToSteam(file);
-        }
-        catch (Exception ex)
-        {
-            ModLog.Warn($"Backups: sending {file} to Steam Cloud failed ({CampaignFiles.ErrorText(ex)}).");
-            return false;
-        }
+        // No platform/cloud upload in the direct build.
+        return false;
     }
 
     /// <summary><paramref name="file"/>'s SHA-256 in the game's save folder, or null when it isn't there or can't be read.</summary>

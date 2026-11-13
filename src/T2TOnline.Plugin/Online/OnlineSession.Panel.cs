@@ -8,7 +8,7 @@ using T2TOnline.Core.Session;
 using T2TOnline.Plugin.Diagnostics;
 using T2TOnline.Plugin.Input;
 using T2TOnline.Plugin.Match;
-using T2TOnline.Steam;
+using T2TOnline.Core.Lobby;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -17,14 +17,14 @@ namespace T2TOnline.Plugin.Online;
 // and its log and status lines (OnlineSession.Text.cs).
 internal sealed partial class OnlineSession
 {
-    private IReadOnlyList<JoinableGame> _games = Array.Empty<JoinableGame>();
+    private readonly IReadOnlyList<JoinableGame> _games = Array.Empty<JoinableGame>();
     private readonly Dictionary<ulong, (VirtualController Pad, InputBindingSet? Controls, IReadOnlyList<string> Names)> _boundActions = new();
 
     /// <summary>True while the net overlay (F9) is on.</summary>
     public bool NetOverlayVisible => _net.Visible;
 
     /// <summary>
-    /// Friends' games from the last <see cref="FindGames"/> or while a browser is open (<see cref="OpenBrowser"/>), in the
+    /// Friends' games from the last <see cref="FindGames"/> or while a browser is open (the direct screen), in the
     /// order they appeared: a new list whenever an entry changes (details arrive within a second or two), the same one in
     /// between. Empty before the first look. OnlineSession.Browser.cs keeps it.
     /// </summary>
@@ -106,14 +106,14 @@ internal sealed partial class OnlineSession
             players.Add(new SessionPlayer(_hostName, "host", Millis(_friend.Link.LastRoundTripMicros), _friend.Link.IsLagging ? "silent" : string.Empty, IsYou: false));
             players.Add(new SessionPlayer("You", _friend.State != FriendSessionState.Joined ? "joining" : DeviceWithHost ? PadLine().Trim() : "in their lobby", -1, string.Empty, IsYou: true));
         }
-        else if (_link.Creating)
+        else if (_directCreated)
         {
             phase = SessionPhase.Creating;
         }
-        else if (_link.Joining)
+        else if (_directConnect is { IsCompleted: false })
         {
             phase = SessionPhase.Joining;
-            hostName = _link.JoiningName;
+            hostName = "Host";
         }
         else
         {

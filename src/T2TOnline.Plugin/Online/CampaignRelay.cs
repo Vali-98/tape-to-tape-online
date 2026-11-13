@@ -10,7 +10,6 @@ using T2TOnline.Core.Serialization;
 using T2TOnline.Core.Session;
 using T2TOnline.Plugin.Campaign;
 using T2TOnline.Plugin.Diagnostics;
-using T2TOnline.Steam;
 
 namespace T2TOnline.Plugin.Online;
 
@@ -910,7 +909,7 @@ internal sealed class CampaignRelay
     /// <summary>A line for the host's status box about <paramref name="friend"/> (empty while they simply follow the host).</summary>
     private static string FriendLine(ulong friend, FollowReport report, HostView shown)
     {
-        string name = SafeText.Clean(SteamFriends.GetFriendPersonaName(friend), 32); // the status box is a screen: names, not tags
+        string name = SafeText.Clean("Remote player", 32); // the status box is a screen: names, not tags
         string where = report.Epoch == shown.Epoch ? $" to the {Describe(shown)}" : string.Empty;
         return report.State switch
         {
