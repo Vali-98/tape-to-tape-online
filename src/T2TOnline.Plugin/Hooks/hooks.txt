@@ -572,6 +572,11 @@ Pools.Stick::_MeshRenderer
 Pools.BrokenStick::_MeshRendererPart1
 Pools.BrokenStick::_MeshRendererPart2
 UnityEngine.Renderer::enabled
+UnityEngine.Renderer::forceRenderingOff  # interop only: experimental client preview restores this before each replay update
+Skaters.Skater::getMaxVelocity  # called only: read the controlled skater's derived speed limit
+Skaters.Forward::getMaxVelocity  # called only: read the controlled skater's derived speed limit
+Skaters.Forward::GetAcceleration  # called only: read derived acceleration; never run movement or physics
+Skaters.Forward::_meshRenderer  # the original visual renderer; the preview uses a separate mesh
 UnityEngine.SceneManagement.SceneManager::sceneCount
 UnityEngine.SceneManagement.SceneManager::GetSceneAt  # called only
 # The garbage collectors' counts and heaps in the cost reports and the 10-minute memory line (Diagnostics/MemoryReport.cs)

@@ -11,7 +11,7 @@ public class SettingsStatesTests
 
     private static readonly SettingsRowId[] Everyday =
     {
-        SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport,
+        SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.PredictiveMovement, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport,
     };
 
     [Fact]

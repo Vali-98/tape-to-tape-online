@@ -148,6 +148,13 @@ internal static class PlayerProxies
     /// <summary>The stand-in for host player <paramref name="id"/> once the stream has mentioned it, else null (none is made here).</summary>
     public static Player? ProxyOf(int id) => Proxies.TryGetValue(id, out Player? proxy) && proxy != null ? proxy : null;
 
+    /// <summary>The streamed controlled skater, without creating a new native wrapper each frame.</summary>
+    public static Skater? ControlledSkaterOfRewired(int rewiredId)
+    {
+        int id = PlayerOfRewired(rewiredId);
+        return SkaterObjectOf.TryGetValue(id, out Skater? skater) && skater != null ? skater : null;
+    }
+
     /// <summary>The marker colour of the host's player on Rewired player <paramref name="rewiredId"/>, once the stream said.</summary>
     public static bool TryMarkerColour(int rewiredId, out Color colour)
     {

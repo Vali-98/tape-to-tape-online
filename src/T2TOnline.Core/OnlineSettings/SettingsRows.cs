@@ -15,6 +15,9 @@ public enum SettingsRowId
     /// <summary>Play Online With: Auto, Gamepad, Keyboard (choice).</summary>
     PlayOnlineWith,
 
+    /// <summary>Experimental client movement prediction (toggle).</summary>
+    PredictiveMovement,
+
     /// <summary>Direct Connections (toggle): shown only when it's on or Steam refused relays alone on this PC.</summary>
     DirectConnections,
 
@@ -108,7 +111,7 @@ public static class SettingsRows
     /// <summary>Every row, in the tab's order.</summary>
     public static readonly IReadOnlyList<SettingsRowId> Order = new[]
     {
-        SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.DirectConnections,
+        SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.PredictiveMovement, SettingsRowId.DirectConnections,
         SettingsRowId.SaveBackups, SettingsRowId.ProblemReport, SettingsRowId.LeaveOnlineGame, SettingsRowId.EndOnlineGame,
     };
 
@@ -118,7 +121,7 @@ public static class SettingsRows
     /// <summary>What a row is made from.</summary>
     public static SettingsRowKind KindOf(SettingsRowId id) => id switch
     {
-        SettingsRowId.ShareAchievements or SettingsRowId.ShareProgress or SettingsRowId.DirectConnections => SettingsRowKind.Toggle,
+        SettingsRowId.ShareAchievements or SettingsRowId.ShareProgress or SettingsRowId.DirectConnections or SettingsRowId.PredictiveMovement => SettingsRowKind.Toggle,
         SettingsRowId.PlayOnlineWith => SettingsRowKind.Choice,
         SettingsRowId.SaveBackups or SettingsRowId.ProblemReport or SettingsRowId.LeaveOnlineGame or SettingsRowId.EndOnlineGame => SettingsRowKind.Button,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, "not a row"),

@@ -76,6 +76,7 @@ internal sealed class TabRows
         MainMenuOnlyButton? gameLock = Part(system, "ButtonWithTitle_DeleteEverything/Button").GetComponent<MainMenuOnlyButton>();
         var made = new TabRows(rows.GetComponent<NavigableParentSelectPrevious>(), gameLock?.m_LockedAlpha ?? 0.5f);
         made.MakeChoice(Part(gameplay, "PlayerHUD_CycleList"), rows);
+        made.MakeToggle(SettingsRowId.PredictiveMovement, Part(gameplay, "Toggle_SkipReplay"), rows, LobbyWords.PredictiveMovement.Key, null, LobbyWords.PredictiveMovementTip.Key);
         made.MakeButton(SettingsRowId.SaveBackups, Part(system, "ButtonWithTitle_DeleteEverything"), rows, LobbyWords.SaveBackups.Key, LobbyWords.View.Key, LobbyWords.SaveBackupsTip.Key);
         made.MakeButton(SettingsRowId.ProblemReport, Part(system, "ButtonWithTitle_Credits"), rows, LobbyWords.ProblemReport.Key, LobbyWords.MakeReport.Key, LobbyWords.ProblemReportTip.Key);
         made.MakeButton(SettingsRowId.LeaveOnlineGame, Part(system, "ButtonWithTitle_Credits"), rows, LobbyWords.LeaveOnlineGame.Key, LobbyWords.LeaveButton.Key, LobbyWords.LeaveOnlineGameTip.Key);
@@ -137,6 +138,7 @@ internal sealed class TabRows
             ShowToggle(SettingsRowId.ShareAchievements, ModSettings.ShareAchievements);
             ShowToggle(SettingsRowId.ShareProgress, ModSettings.ShareProgress);
             ShowToggle(SettingsRowId.DirectConnections, ModSettings.AllowDirectConnections);
+            ShowToggle(SettingsRowId.PredictiveMovement, ModSettings.ClientMovementPrediction);
             ShowChoice();
         }
         finally
@@ -426,6 +428,10 @@ internal sealed class TabRows
 
             switch (row.Id)
             {
+                case SettingsRowId.PredictiveMovement:
+                    Switch(row, nameof(ModSettings.ClientMovementPrediction), "Predictive Movement", on, ModSettings.ClientMovementPrediction);
+                    Streaming.ClientSkatingPreview.End();
+                    break;
                 case SettingsRowId.ShareAchievements:
                     Switch(row, nameof(ModSettings.ShareAchievements), "Share Achievements", on, ModSettings.ShareAchievements);
                     break;
@@ -674,6 +680,7 @@ internal sealed class TabRows
             ShowToggle(SettingsRowId.ShareAchievements, ModSettings.ShareAchievements);
             ShowToggle(SettingsRowId.ShareProgress, ModSettings.ShareProgress);
             ShowToggle(SettingsRowId.DirectConnections, ModSettings.AllowDirectConnections);
+            ShowToggle(SettingsRowId.PredictiveMovement, ModSettings.ClientMovementPrediction);
             ShowChoice();
         }
         finally

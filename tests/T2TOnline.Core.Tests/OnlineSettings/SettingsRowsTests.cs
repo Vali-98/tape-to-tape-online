@@ -28,7 +28,7 @@ public class SettingsRowsTests
         Assert.Equal(SettingsRows.Order, SettingsRows.Built);
         var rows = SettingsRows.For(Title, SettingsRows.Built);
         Assert.Equal(
-            new[] { SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport },
+            new[] { SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.PredictiveMovement, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport },
             rows.Select(r => r.Id));
         Assert.All(rows, r => Assert.True(r.Usable));
     }
@@ -107,7 +107,7 @@ public class SettingsRowsTests
         var friend = Title with { AtTitle = false, Role = SettingsRole.Friend, RelayRefused = true };
         var rows = SettingsRows.For(friend, SettingsRows.Order.Reverse().ToArray());
         Assert.Equal(
-            new[] { SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.DirectConnections, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport, SettingsRowId.LeaveOnlineGame },
+            new[] { SettingsRowId.ShareAchievements, SettingsRowId.ShareProgress, SettingsRowId.PlayOnlineWith, SettingsRowId.PredictiveMovement, SettingsRowId.DirectConnections, SettingsRowId.SaveBackups, SettingsRowId.ProblemReport, SettingsRowId.LeaveOnlineGame },
             rows.Select(r => r.Id));
         Assert.False(rows.Single(r => r.Id == SettingsRowId.SaveBackups).Usable);
     }

@@ -1503,6 +1503,10 @@ internal sealed partial class OnlineSession
                     (PadButtons held, float lx, float ly, float rx, float ry, float lt, float rt) = _localPad.Read();
                     MySettingsPad(ref held, ref lx, ref ly, ref rx, ref ry, ref lt, ref rt); // My Settings' press, kept from the host (OnlineSession.MySettings.cs)
                     _friend.SendPad(now, held, lx, ly, rx, ry, lt, rt);
+                    ClientSkatingPreview.SamplePad(lx, ly,
+                        held == PadButtons.None && lt < 0.1f && rt < 0.1f &&
+                        (_controls == null || _controls.Source == BindingSource.GameDefaults),
+                        _friend.Link.LastRoundTripMicros);
                     NoteOwnBrawlPad(held, lx, ly, rx, ry, lt, rt, now); // in the host's brawl: its line's presses (OnlineSession.Brawl.cs)
                     _soloHolds?.ObserveSent(now, held);
                     NotePadPress(held, lt, rt); // the cursor hides at a press, as for a pad on a player (OnlineSession.Cursor.cs)

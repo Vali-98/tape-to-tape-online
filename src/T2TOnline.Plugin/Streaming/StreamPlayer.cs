@@ -312,6 +312,7 @@ internal sealed class StreamPlayer
     /// <summary>Call once per frame, after the game's own updates and the camera.</summary>
     public void LateUpdate()
     {
+        ClientSkatingPreview.BeforeFrame();
         if (_source == null)
         {
             RestoreTimeScaleAfterMenu();
@@ -355,6 +356,9 @@ internal sealed class StreamPlayer
             long frameStart = CostMeter.Start();
             if (PlayFrame(frameTime, elapsed))
             {
+                ClientSkatingPreview.Render(_source?.Live == true,
+                    (float)Math.Max(0, _clock.NewestHostTime - _lastRender) / 1_000_000,
+                    _lastRender / 1_000_000.0, _streamTimeScale);
                 _frameCost.AddSince(frameStart);
             }
         }
@@ -389,6 +393,7 @@ internal sealed class StreamPlayer
         }
 
         Holding = true;
+        ClientSkatingPreview.End();
         StopReason = reason;
         IStreamSource source = _source;
         Safely("slow-motion audio", _slowmo.Stop);
@@ -408,6 +413,7 @@ internal sealed class StreamPlayer
     /// </summary>
     public void Stop(string reason)
     {
+        ClientSkatingPreview.End();
         if (_source == null)
         {
             return;

@@ -76,6 +76,9 @@ internal static class ModSettings
     /// </summary>
     public static bool RecordOnlineMatches => Flag(nameof(RecordOnlineMatches), false);
 
+    /// <summary>Experimental, render-only skating prediction for a default-mapped client gamepad.</summary>
+    public static bool ClientMovementPrediction => Flag(nameof(ClientMovementPrediction), false);
+
     /// <summary>Developer: on a game build the mod wasn't tested on, run the offline test tools anyway (never online).</summary>
     public static bool AllowUntestedBuild => Flag(nameof(AllowUntestedBuild), false);
 
@@ -347,7 +350,7 @@ internal static class ModSettings
             return false;
         }
 
-        if (name is not (nameof(FightGraceWindow) or nameof(AiStandIn) or nameof(NativeLobby)))
+        if (name is not (nameof(FightGraceWindow) or nameof(AiStandIn) or nameof(NativeLobby) or nameof(ClientMovementPrediction)))
         {
             problem = $"{name} isn't a setting the mod's screens change";
             return false;
@@ -453,6 +456,7 @@ internal static class ModSettings
         category.CreateEntry(nameof(CoopSlot), 1, "Co-op save slot", SettingDescriptions.CoopSlot);
         category.CreateEntry(nameof(DirectHost), "127.0.0.1", "Direct host IP", "The IP used by Join Direct.");
         category.CreateEntry(nameof(DirectName), "Player", "Direct player name", "The name other players see in a direct session.");
+        category.CreateEntry(nameof(ClientMovementPrediction), false, "Experimental skating preview", "Client only: preview ordinary skating on a default-mapped gamepad. Host physics, puck and collisions remain authoritative. Also in Settings > Online; takes effect immediately.");
 
         Developer(category, nameof(DevTools), false, "Developer test keys", SettingDescriptions.DevTools);
         Developer(category, nameof(ShowStatusBox), false, "Developer status box", SettingDescriptions.ShowStatusBox);
