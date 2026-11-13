@@ -98,7 +98,7 @@ internal static class ModSettings
     public static int SimulatedLossPercent => Number(nameof(SimulatedLossPercent), 0);
 
     /// <summary>Online: achievements earned together in a session unlock for everyone (host sends, friends unlock).</summary>
-    public static bool ShareAchievements => Flag(nameof(ShareAchievements), false);
+    public static bool ShareAchievements => false;
 
     /// <summary>Online host: an AI punch at a friend waits for their block, up to their lag (the fight grace window, D35).</summary>
     public static bool FightGraceWindow => Flag(nameof(FightGraceWindow), true);
@@ -111,7 +111,7 @@ internal static class ModSettings
     /// run history), each at their own thresholds (D42). Off: you send none, and what comes in waits until you turn it back on
     /// in the same online game.
     /// </summary>
-    public static bool ShareProgress => Flag(nameof(ShareProgress), false);
+    public static bool ShareProgress => false;
 
     /// <summary>
     /// Online host: friends open the game's own Nurse procedure screen and follow your presses on it. Off: they
@@ -347,7 +347,7 @@ internal static class ModSettings
             return false;
         }
 
-        if (name is not (nameof(ShareAchievements) or nameof(ShareProgress) or nameof(FightGraceWindow) or nameof(AiStandIn) or nameof(NativeLobby) or nameof(AllowDirectConnections)))
+        if (name is not (nameof(FightGraceWindow) or nameof(AiStandIn) or nameof(NativeLobby)))
         {
             problem = $"{name} isn't a setting the mod's screens change";
             return false;
@@ -445,8 +445,6 @@ internal static class ModSettings
     /// <summary>The entries, in the file's order: the player's first, then the developer's (written only when not at their default).</summary>
     private static void CreateEntries(MelonPreferences_Category category)
     {
-        category.CreateEntry(nameof(ShareAchievements), false, "Share achievements", SettingDescriptions.ShareAchievements);
-        category.CreateEntry(nameof(ShareProgress), false, "Share progress", SettingDescriptions.ShareProgress);
         category.CreateEntry(nameof(FightGraceWindow), true, "Fight grace window", SettingDescriptions.FightGraceWindow);
         category.CreateEntry(nameof(AiStandIn), true, "AI stand-in", SettingDescriptions.AiStandIn);
         category.CreateEntry(nameof(NurseRealScreen), true, "Real Nurse screen", SettingDescriptions.NurseRealScreen);

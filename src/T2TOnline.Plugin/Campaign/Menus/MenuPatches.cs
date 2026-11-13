@@ -94,6 +94,16 @@ internal static partial class MenuPatches
         // The run-start menus (MenuPatches.RunStart.cs): the old squad menu's rolls and picks go out; a friend's view binds,
         // takes the host's offers in place of its rolls and never applies; no benchwarmer reveal is written on a friend.
         InstallRunStart(harmony, failed, shows, closes);
+        Patch(harmony, failed, typeof(MetaTeamItem), "Refresh", postfix: nameof(HostSquadPostfix));
+        try
+        {
+            harmony.Patch(AccessTools.Method(typeof(Il2CppUnlocks.UnlockSystem), "IsUnlocked", new[] { typeof(string) }),
+                prefix: new HarmonyMethod(typeof(MenuPatches), nameof(HostAccessPrefix)));
+        }
+        catch (Exception ex)
+        {
+            failed.Add($"menus: host unlock view: {ModLog.SafeErrorText(ex)}");
+        }
 
         // The title's menus (MenuPatches.Title.cs): the unlockables' states and the run history's pages go out; a friend's
         // unlockables take the host's states as they're made.
@@ -129,6 +139,10 @@ internal static partial class MenuPatches
 
         // The menus' own steps (host), and the squad menu's commit, refused on a friend as a backstop to DoNotSetChoice.
         Patch(harmony, failed, typeof(SkaterPowerupRewardMenu), "SetToState", postfix: nameof(PowerUpStepPostfix));
+        Patch(harmony, failed, typeof(RelicRewardMenu), "ApplyAndExit", prefix: nameof(RewardExitPrefix));
+        Patch(harmony, failed, typeof(SkaterPowerupRewardMenu), "ApplyAndExit", prefix: nameof(RewardExitPrefix));
+        Patch(harmony, failed, typeof(RelicRewardMenu), "ApplyCurrentSelection", prefix: nameof(RewardApplyPrefix));
+        Patch(harmony, failed, typeof(SkaterPowerupRewardMenu), "ApplyCurrentSelection", prefix: nameof(RewardApplyPrefix));
         Patch(harmony, failed, typeof(ChooseMetaMenu), "SetState", postfix: nameof(SquadStepPostfix));
         Patch(harmony, failed, typeof(ChooseMetaMenu), "ConfirmSelections", prefix: nameof(ConfirmPrefix));
     }
@@ -160,6 +174,61 @@ internal static partial class MenuPatches
 
     /// <summary>This PC follows a host: the backstops hold whether the views are on or not.</summary>
     private static bool FollowingHost => MenuViews.Instance?.Following == true;
+
+    // Replicate the action that starts the assignment animation, rather than just its
+    // navigation feedback and eventual Hide. The client's menu has applyChoice=false.
+    private static void RewardExitPrefix(AbstractMenu __instance)
+    {
+        try
+        {
+            if (Views is not { Hosting: true, HasFriends: true } views)
+            {
+                return;
+            }
+
+            if (__instance.TryCast<RelicRewardMenu>() is { } relics)
+            {
+                views.Host.Step(__instance, "rewardPick", 0, relics.m_CurrentRelicChoice);
+            }
+            else if (__instance.TryCast<SkaterPowerupRewardMenu>() is { } powers)
+            {
+                views.Host.Step(__instance, HostMenus.PowerUpChoice, 0, powers.m_CurrentPowerUpChoice);
+                views.Host.Step(__instance, "rewardPick", 0, powers.m_CurrentSkaterChoice);
+            }
+        }
+        catch (Exception ex)
+        {
+            Failed("reward assignment", ex);
+        }
+    }
+
+    private static bool RewardApplyPrefix() => !FollowingHost;
+
+    private static bool HostAccessPrefix(Il2CppUnlocks.UnlockSystem __instance, string id, ref bool __result)
+    {
+        try
+        {
+            return HostUnlockView.Access(__instance, id, ref __result);
+        }
+        catch (Exception ex)
+        {
+            Failed("host unlock access", ex);
+            __result = false;
+            return !FollowingHost;
+        }
+    }
+
+    private static void HostSquadPostfix(MetaTeamItem __instance)
+    {
+        try
+        {
+            HostUnlockView.Squad(__instance);
+        }
+        catch (Exception ex)
+        {
+            Failed("host squad access", ex);
+        }
+    }
 
     /// <summary>Patches one method; false (with a line in <paramref name="failed"/>) when it couldn't go in.</summary>
     private static bool Patch(HarmonyLib.Harmony harmony, List<string> failed, Type type, string method, string? prefix = null, string? postfix = null)

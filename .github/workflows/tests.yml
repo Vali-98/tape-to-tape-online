@@ -1,4 +1,4 @@
-# Runs the Core and Steam tests on Windows, and the gate's checks that need nothing from the game. The plugin isn't
+# Runs the Core tests on Windows, and the gate's checks that need nothing from the game. The plugin isn't
 # built here: it compiles against the game's interop assemblies, which only a machine with the game and MelonLoader has
 # (docs/DEVELOPMENT.md, "Building").
 # Every action is pinned by its full commit SHA (the version is in the comment); Dependabot keeps them current.

@@ -63,9 +63,6 @@ internal static class ProgressPatches
 
     private static readonly Dictionary<MethodBase, StatOp> Ops = new();
     private static readonly Dictionary<IntPtr, List<IUnlockData>> LiveMatchByUnlockSystem = new();
-    private static bool _squadGrants;
-    private static int _squadGrantsFrame = -1;
-    private static bool _squadGrantLogged;
 
     /// <summary>Patches that failed (the first five are logged; the stop lines say the total).</summary>
     public static int Failures { get; private set; }
@@ -105,7 +102,7 @@ internal static class ProgressPatches
         Patch(harmony, failed, AccessTools.Method(typeof(CampaignUpdateStep), nameof(CampaignUpdateStep.Execute)), null, nameof(CampaignUpdatePostfix));
         Patch(harmony, failed, AccessTools.Method(typeof(StoreUnlocksStep), nameof(StoreUnlocksStep.Execute)), null, nameof(StoreUnlocksPostfix));
         Patch(harmony, failed, AccessTools.Method(typeof(TitleScreen), nameof(TitleScreen.DeleteCampaignSavedDataAsync)), nameof(TitleEndPrefix), null);
-        Patch(harmony, failed, AccessTools.Method(typeof(UnlockSystem), nameof(UnlockSystem.GrantUnlocksEarnedBySquads)), nameof(SquadGrantsPrefix), nameof(SquadGrantsPostfix));
+        Patch(harmony, failed, AccessTools.Method(typeof(UnlockSystem), nameof(UnlockSystem.GrantUnlocksEarnedBySquads)), nameof(SquadGrantsPrefix), null);
         Patch(harmony, failed, AccessTools.Method(typeof(ProfileData), nameof(ProfileData.RecordSquadLoss)), nameof(SquadLossPrefix), nameof(SquadLossPostfix));
         Patch(harmony, failed, AccessTools.Method(typeof(RunHistoryRepository), nameof(RunHistoryRepository.SaveEntry)), nameof(RunHistoryPrefix), null);
         Patch(harmony, failed, AccessTools.Method(typeof(BenchQuestSystem), nameof(BenchQuestSystem.OnRewardAssigned)), null, nameof(RewardAssignedPostfix));
@@ -623,38 +620,26 @@ internal static class ProgressPatches
                 return true;
             }
 
-            if (_squadGrants && _squadGrantsFrame == UnityEngine.Time.frameCount)
-            {
-                // The squad menu grants what this profile's own squad record earned (its own thresholds), and raises the
-                // unlock's achievement right after: held back, the achievement would come without its unlock.
-                if (!_squadGrantLogged)
-                {
-                    _squadGrantLogged = true;
-                    ModLog.Info($"Progress: the squad menu here granted {SafeText.Clean(id)}, earned by this profile's own squad record; squad-earned unlocks " +
-                        "are recorded while following (the game raises their achievements with them; logged once).");
-                }
-
-                Menus.UnlockViews.NotedForNextRun(id);
-                return true;
-            }
-
             ProgressModule.NoteHeldBackUnlock(id);
             return false;
         }
         catch (Exception ex)
         {
             Failed("holding back an unlock", ex);
-            return true;
+            return !ProgressModule.HoldingBack;
         }
     }
 
-    private static void SquadGrantsPrefix()
+    private static bool SquadGrantsPrefix(ref Il2CppSystem.Collections.Generic.List<IUnlockData> __result)
     {
-        _squadGrants = true;
-        _squadGrantsFrame = UnityEngine.Time.frameCount; // it runs at once: a grant that threw can't leave this on
-    }
+        if (!ProgressModule.HoldingBack)
+        {
+            return true;
+        }
 
-    private static void SquadGrantsPostfix() => _squadGrants = false;
+        __result = new Il2CppSystem.Collections.Generic.List<IUnlockData>();
+        return false;
+    }
 
     private static bool CommitStoredPrefix()
     {

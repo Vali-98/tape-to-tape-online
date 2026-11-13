@@ -410,6 +410,7 @@ internal static class LobbyShell
         }
 
         _handingOver = true;
+        SetHandOverVisible(false);
         _handOverSessionLed = sessionLed;
         _handOverWhat = what;
         _handOverSince = FrameClock.Seconds;
@@ -426,6 +427,7 @@ internal static class LobbyShell
         }
 
         _handingOver = false;
+        SetHandOverVisible(true);
         _firstSelected = false;
         _shownFrame = FrameClock.Frame;
         ModLog.Info(string.Create(CultureInfo.InvariantCulture, $"Lobby: {_handOverWhat}: over after {FrameClock.Seconds - _handOverSince:0.0} s; the host is back at the lobby."));
@@ -971,10 +973,26 @@ internal static class LobbyShell
         }
 
         _handingOver = false;
+        SetHandOverVisible(true);
         _firstSelected = false;
         _shownFrame = FrameClock.Frame;
         ModLog.Info(string.Create(CultureInfo.InvariantCulture, $"Lobby: {_handOverWhat}: backed out after {now - _handOverSince:0.0} s; the shell is on top again."));
         Listener("back-out", () => HandOverBackedOut?.Invoke());
+    }
+
+    // Keep the shell registered with the title while its flow runs, but do not expose its
+    // rows between the game's successive setup menus. Disabling the root would stop its flow.
+    private static void SetHandOverVisible(bool visible)
+    {
+        if (_root == null)
+        {
+            return;
+        }
+
+        CanvasGroup group = _root.GetComponent<CanvasGroup>() ?? _root.AddComponent<CanvasGroup>();
+        group.alpha = visible ? 1 : 0;
+        group.interactable = visible;
+        group.blocksRaycasts = visible;
     }
 
     /// <summary>True when the cursor is on nothing, or on something outside the shell (a flow backed out of can leave it on a title row behind it).</summary>

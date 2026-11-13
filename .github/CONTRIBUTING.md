@@ -37,7 +37,7 @@ Check the [roadmap](../README.md#roadmap) first, then open an issue and choose *
 code. Read its "Rules for changing the code" before your first change. In short:
 
 - The plugin builds only against a local Tape to Tape install with MelonLoader 0.7.3, because it compiles against the
-  interop assemblies MelonLoader generates from the game. The Core and Steam tests need neither, and they run on every
+  interop assemblies MelonLoader generates from the game. The Core tests need neither, and they run on every
   pull request. The .NET SDK is pinned to 8.0.427 in `global.json` (CI installs exactly that), and NuGet packages have
   lock files (`packages.lock.json`) that CI restores in locked mode: a change to a package reference includes its lock
   file.

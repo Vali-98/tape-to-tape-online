@@ -140,6 +140,7 @@ internal static class MenuPayloads
 
         var values = new List<KeyValuePair<string, NetValue>>();
         var items = new List<MenuItem>();
+        HostUnlockView.Read(menu, values);
         if (menu.TryCast<RelicRewardMenu>() is { } relics)
         {
             Relics(relics, values, items);

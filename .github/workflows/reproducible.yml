@@ -1,4 +1,4 @@
-# Rebuilds Core and Steam from the tag of a published release and compares them, byte for byte, with the ones in the
+# Rebuilds Core from the tag of a published release and compares it, byte for byte, with the one in the
 # release's zip (tools/package/Compare-ReleaseBuild.ps1). The plugin compiles against the game's own assemblies and is
 # not rebuilt here. This runs only when a release is published (or by hand with a tag), so nothing runs before a
 # release exists. Every action is pinned by its full commit SHA (the version is in the comment).
@@ -39,7 +39,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release download "$env:TAG" --repo "${{ github.repository }}" --pattern "T2TOnline-*.zip" --dir release
-      - name: Rebuild Core and Steam and compare
+      - name: Rebuild Core and compare
         run: |
           $zips = @(Get-ChildItem release -Filter "T2TOnline-*.zip" | Where-Object { $_.Name -notlike "*-with-MelonLoader.zip" })
           if ($zips.Count -ne 1) { throw "Expected one public zip among the release's assets, found $($zips.Count)" }

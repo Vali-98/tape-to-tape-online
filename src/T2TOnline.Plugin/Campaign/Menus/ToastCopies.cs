@@ -79,14 +79,12 @@ internal static partial class ToastCopies
         if (own != null)
         {
             thing = Thing.Of(own);
-            if (thing == null)
-            {
-                problem = $"its object ({SafeText.Clean(own.GetIl2CppType()?.Name, 48)}) isn't a relic, talent or ability";
-                return null;
-            }
+            // Some squad/team buffs supply a different ScriptableObject. Their visible
+            // text and sprites can still be copied; clients need no gameplay object.
         }
 
         Sprite? icon = data.TitleIcon;
+        bool objectFromData = own != null && thing != null;
         thing ??= icon == null ? null : Thing.WithIcon(icon, team ?? MenuGame.Campaign()?.runData?.teamData, skater);
         var names = new ToastNames(data, thing);
         var texts = new List<ToastText>();
@@ -117,7 +115,7 @@ internal static partial class ToastCopies
             ObjectKind = thing?.Kind ?? ToastObjectKind.None,
             ObjectId = thing?.Id ?? string.Empty,
             ObjectLevel = thing == null ? 0 : Math.Clamp(thing.Level, 0, NotificationCopy.MaxLevel),
-            ObjectFromData = own != null,
+            ObjectFromData = objectFromData,
             Title = data.Title is { Length: > 0 } title ? Text(title, thing, names, "title") : null,
             TitleIcon = icon == null ? null : Image(icon, thing),
             Description = data.Description is { Length: > 0 } description ? Text(description, thing, names, "description") : null,

@@ -1107,6 +1107,10 @@ Tape2Tape.Hockey.UI.RelicRewardMenu::m_CurrentRelicChoice
 Tape2Tape.Hockey.UI.RelicRewardMenu::m_RerollContainer
 Tape2Tape.Hockey.UI.RelicRewardMenu::InstantiateRelics
 Tape2Tape.Hockey.UI.RelicRewardMenu::CancelReveal
+Tape2Tape.Hockey.UI.RelicRewardMenu::ApplyAndExit  # host captures the assignment; client plays it with applyChoice false
+Tape2Tape.Hockey.UI.RelicRewardMenu::ApplyCurrentSelection  # refused while following
+Tape2Tape.Hockey.UI.RelicRewardMenu::m_ApplyChoice
+Tape2Tape.Hockey.UI.RelicRewardMenu::m_RelicChoices
 Tape2Tape.Hockey.UI.RelicRewardMenu.Metadata::TitleTerm
 Tape2Tape.Hockey.UI.RelicRewardMenu.Metadata::ForcedMatchPick
 Tape2Tape.Hockey.UI.RelicRewardMenu.Metadata::.ctor  # called only: (team, isTeamHome, relics, rerollCount, applyChoice false, category)
@@ -1124,6 +1128,23 @@ Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::State
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::InstantiatePowerUps
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::InstantiateSkaters
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::CancelReveal
+Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::ApplyAndExit  # host captures the assignment; client plays it with applyChoice false
+Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::ApplyCurrentSelection  # refused while following
+Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::m_ApplyChoice
+Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::m_CurrentSkaterChoice
+Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu::m_SkaterChoices
+Unlocks.UnlockSystem::IsUnlocked  # string overload: temporary host access view while following
+Unlocks.UnlockSystem::HasUnlockData  # called only
+Unlocks.UnlockSystem::_unlockData
+Tape2Tape.Hockey.UI.ChooseMetaMenu::m_UnlockSystem
+Tape2Tape.Hockey.UI.OldSquadMenu::m_UnlockSystem
+Tape2Tape.Hockey.UI.ChooseMetaMenu::m_MetaItems
+Tape2Tape.Hockey.UI.MetaTeamItem::Refresh  # temporary host squad access view; never writes a profile
+Tape2Tape.Hockey.UI.MetaTeamItem::CurrentSquad
+Tape2Tape.Hockey.UI.MetaTeamItem::IsUnlocked
+Tape2Tape.Hockey.UI.MetaTeamItem::_IsUnlocked_k__BackingField
+Tape2Tape.Hockey.UI.MetaTeamItem::m_Anim
+Tape2Tape.Hockey.UI.MetaTeamItem::IS_UNLOCKED
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::PowerUpRewards
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::BenchRewards
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::.ctor  # called only: the power-up and bench-power forms, applyChoice false
@@ -3051,6 +3072,7 @@ NewNationalAnthem::_allSkatersInitialized
 NewNationalAnthem::IsReadyToReveal
 CanadaCursePicker::IsPickRunning
 UI.TeamPresentation::IsPlaying
+UI.TeamPresentation::EndPresentation  # client presentation ends when the host's streamed intro is over
 UnityEngine.WaitUntil::.ctor  # called only: a friend's anthem waits for the host's Canada curse pick (CanadaCursePicker.Run's result)
 Tape2Tape.Hockey.UI.EndGameAnimatedScoreUI::_canvasGroup
 Tape2Tape.Hockey.UI.EndGameAnimatedScoreUI::StartAnimation  # called only: the win banner on a friend (returns a UniTask: never patched)

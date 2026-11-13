@@ -67,6 +67,8 @@ internal static class MatchIntro
     private static double _hostPresentHeardAt = double.NaN;
     private static double _friendPresentAt = double.NaN;
     private static bool _friendPresentLogged;
+    private static IntroStep? _hostStep;
+    private static Il2CppUI.TeamPresentation? _friendPresentation;
 
     /// <summary>
     /// Host: true while the match relay's loading barrier holds the match for friends (the match relay sets it). The intro
@@ -179,6 +181,8 @@ internal static class MatchIntro
         Gate.Reset();
         Canada.Reset();
         _armed = true;
+        _hostStep = null;
+        _friendPresentation = null;
         _friendGoAt = _hostPresentHeardAt = _friendPresentAt = double.NaN;
         _friendPresentLogged = false;
     }
@@ -218,6 +222,7 @@ internal static class MatchIntro
         try
         {
             long now = FrameClock.Micros;
+            _hostStep = values.IntroStepNow;
             Canada.Host(values.CanadaNow, values.IntroStepNow);
             if (values.IntroStepNow == IntroStep.Presenting && double.IsNaN(_hostPresentHeardAt))
             {
@@ -229,6 +234,8 @@ internal static class MatchIntro
             {
                 Open(Explain(reason));
             }
+
+            FinishPresentation();
         }
         catch (Exception ex)
         {
@@ -251,6 +258,8 @@ internal static class MatchIntro
             {
                 Open(Explain(reason));
             }
+
+            FinishPresentation();
 
             // This PC's team presentation, for the log: looked for in the half minute after its intro started.
             if (!_friendPresentLogged && Gate.Opened && !double.IsNaN(_friendGoAt) && FrameClock.Seconds - _friendGoAt < 30 &&
@@ -312,6 +321,23 @@ internal static class MatchIntro
             Failed("holding the intro", ex);
             return true;
         }
+    }
+
+    // A client's locally timed VS animation can finish after streamed play resumes.
+    // End only its presentation when the authoritative HUD says the host is past it.
+    private static void FinishPresentation()
+    {
+        if (_hostStep != IntroStep.Over || !Il2CppUI.TeamPresentation.IsPlaying)
+        {
+            return;
+        }
+
+        if (_friendPresentation == null)
+        {
+            _friendPresentation = UnityEngine.Object.FindObjectOfType<Il2CppUI.TeamPresentation>();
+        }
+
+        _friendPresentation?.EndPresentation();
     }
 
     /// <summary>Starts the held intro with the game's own call, once. Never throws.</summary>

@@ -75,10 +75,7 @@ internal sealed class TabRows
         Transform system = Part(panels, SystemRows);
         MainMenuOnlyButton? gameLock = Part(system, "ButtonWithTitle_DeleteEverything/Button").GetComponent<MainMenuOnlyButton>();
         var made = new TabRows(rows.GetComponent<NavigableParentSelectPrevious>(), gameLock?.m_LockedAlpha ?? 0.5f);
-        made.MakeToggle(SettingsRowId.ShareAchievements, Part(gameplay, "Toggle_SkipReplay"), rows, LobbyWords.ShareAchievements.Key, null, LobbyWords.ShareAchievementsTip.Key);
-        made.MakeToggle(SettingsRowId.ShareProgress, Part(gameplay, "Toggle_SkipReplay"), rows, LobbyWords.ShareProgress.Key, null, LobbyWords.ShareProgressTip.Key);
         made.MakeChoice(Part(gameplay, "PlayerHUD_CycleList"), rows);
-        made.MakeToggle(SettingsRowId.DirectConnections, Part(gameplay, "Toggle_StickShooting"), rows, LobbyWords.DirectConnections.Key, LobbyWords.FromNextStart.Key, LobbyWords.DirectConnectionsTip.Key);
         made.MakeButton(SettingsRowId.SaveBackups, Part(system, "ButtonWithTitle_DeleteEverything"), rows, LobbyWords.SaveBackups.Key, LobbyWords.View.Key, LobbyWords.SaveBackupsTip.Key);
         made.MakeButton(SettingsRowId.ProblemReport, Part(system, "ButtonWithTitle_Credits"), rows, LobbyWords.ProblemReport.Key, LobbyWords.MakeReport.Key, LobbyWords.ProblemReportTip.Key);
         made.MakeButton(SettingsRowId.LeaveOnlineGame, Part(system, "ButtonWithTitle_Credits"), rows, LobbyWords.LeaveOnlineGame.Key, LobbyWords.LeaveButton.Key, LobbyWords.LeaveOnlineGameTip.Key);

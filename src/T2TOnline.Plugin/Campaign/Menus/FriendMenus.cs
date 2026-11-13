@@ -17,6 +17,7 @@ using T2TOnline.Core.Timing;
 using T2TOnline.Plugin.Campaign.Scenes;
 using T2TOnline.Plugin.Client;
 using T2TOnline.Plugin.Diagnostics;
+using T2TOnline.Plugin.Native;
 using T2TOnline.Plugin.Online;
 using T2TOnline.Plugin.Streaming;
 using Il2CppList = Il2CppSystem.Collections.Generic;
@@ -209,6 +210,7 @@ internal sealed partial class FriendMenus
     /// <summary>Following <paramref name="host"/> started.</summary>
     public void Start(string host)
     {
+        HostUnlockView.Clear();
         foreach (View view in _views.Values)
         {
             Abandon(view);
@@ -254,6 +256,7 @@ internal sealed partial class FriendMenus
     /// </summary>
     public void Stop(string reason, bool gameClosing)
     {
+        HostUnlockView.Clear();
         // This player's own new-unlocks screen first: its device and lock go back while the session can still take them.
         OwnUnlocks.Stop(reason, gameClosing);
         int closed = 0;
@@ -1141,6 +1144,7 @@ internal sealed partial class FriendMenus
 
         string problem = string.Empty;
         view.Plan = view.Type == MenuPayloads.Game ? GameMenuViews.Prepare(menu.State.Data, out problem) : null;
+        HostUnlockView.Follow(menu.State.Data);
         Il2CppSystem.Object? request = view.Type switch
         {
             MenuPayloads.Game => view.Plan?.Request,
@@ -1585,6 +1589,14 @@ internal sealed partial class FriendMenus
 
         if (view.Type == MenuPayloads.ChooseMeta && view.Mode == Mode.Real && view.Menu is { } squads && view.Frame >= ReselectFrames[^1])
         {
+            HostUnlockView.Follow(menu.State.Data);
+            if (squads.TryCast<ChooseMetaMenu>() is { } squadMenu)
+            {
+                foreach (MetaTeamItem item in Il2CppLists.Items(squadMenu.m_MetaItems))
+                {
+                    HostUnlockView.Squad(item);
+                }
+            }
             // Its selectors' items were read again: a choice this profile lacks shows the host's newest (DressList).
             foreach (KeyValuePair<MenuTarget, int> value in menu.Values.Where(v => v.Key.Kind == MenuTargetKind.Path && v.Value <= MenuHold.MaxListIndex).ToList())
             {
@@ -2088,6 +2100,7 @@ internal sealed partial class FriendMenus
         HostMenus.PowerUpChoice => 0,
         HostMenus.State or HostMenus.Sort or HostMenus.Tab or UnlockablesView.TabGroup => 1,
         HostMenus.Entry or UnlockablesView.RowGroup => 3,
+        "rewardPick" => 4,
         _ => 2,
     };
 
@@ -2383,6 +2396,35 @@ internal sealed partial class FriendMenus
     /// </summary>
     private bool ApplyState(View view, MirroredMenu menu, AbstractMenu open, MenuTarget target, int index)
     {
+        if (target.Group == "rewardPick")
+        {
+            if (view.RewardAssigned || index < 0)
+            {
+                return false;
+            }
+
+            if (open.TryCast<RelicRewardMenu>() is { } relics && index < (relics.m_RelicChoices?.Count ?? 0))
+            {
+                view.RewardAssigned = Try(view, "playing the relic selection", () =>
+                {
+                    relics.m_ApplyChoice = false;
+                    relics.m_CurrentRelicChoice = index;
+                    relics.ApplyAndExit();
+                });
+            }
+            else if (open.TryCast<SkaterPowerupRewardMenu>() is { } powers && index < (powers.m_SkaterChoices?.Count ?? 0))
+            {
+                view.RewardAssigned = Try(view, "playing the talent assignment", () =>
+                {
+                    powers.m_ApplyChoice = false;
+                    powers.m_CurrentSkaterChoice = index;
+                    powers.ApplyAndExit();
+                });
+            }
+
+            return false;
+        }
+
         if (view.Type == RunStartCapture.OldSquad)
         {
             return OldSquadStep(view, target, index);
@@ -2413,6 +2455,11 @@ internal sealed partial class FriendMenus
 
         if (open.TryCast<SkaterPowerupRewardMenu>() is { } powerUps)
         {
+            if (view.RewardAssigned)
+            {
+                return false;
+            }
+
             if (target.Group == HostMenus.PowerUpChoice)
             {
                 int choices = powerUps.m_PowerUpChoices?.Count ?? 0;
@@ -3163,6 +3210,8 @@ internal sealed partial class FriendMenus
         public string Type { get; }
 
         public Mode Mode { get; set; }
+
+        public bool RewardAssigned { get; set; }
 
         public AbstractMenu? Menu { get; set; }
 
