@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Il2Cpp;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
@@ -64,6 +65,9 @@ internal static class GolferOutroFollow
     private static double _lastHostPageSearch = double.MinValue;
     private static OutroPhase? _hostLogged;
     private static int _hostSpeakers;
+    private static string _hostComic = string.Empty;
+    private static string _comicStates = string.Empty;
+    private static int _hostCups = -1;
     private static SpeechProgress _hostLines;
 
     // Friend
@@ -97,6 +101,7 @@ internal static class GolferOutroFollow
         HostPresses.Reset();
         EndHostSpeech();
         _hostLines = SpeechProgress.None;
+        _hostComic = string.Empty;
     }
 
     /// <summary>Host, at each regular HUD sample: the outro's values (its phase null while there's none). Never throws.</summary>
@@ -120,6 +125,9 @@ internal static class GolferOutroFollow
                 HostPresses.Reset();
                 EndHostSpeech();
                 _hostLines = SpeechProgress.None;
+                var strips = new Il2CppStructArray<GolferComicStripState>(Math.Clamp(GolferComicProgress.StripCount, 1, 31));
+                GolferComicProgress.GetStates(strips, director._settings);
+                _hostComic = string.Concat(System.Linq.Enumerable.Range(0, strips.Length).Select(i => ((int)strips[i]).ToString(CultureInfo.InvariantCulture)));
             }
 
             int game = (int)director.CurrentPhase;
@@ -134,6 +142,8 @@ internal static class GolferOutroFollow
             };
             values[PresentationKeys.OutroPhase] = NetValue.FromInt((int)phase);
             values[PresentationKeys.OutroSeed] = NetValue.FromInt(director._stageSeed);
+            values["outro.cups"] = NetValue.FromInt(director._cupsBeforeWin);
+            values["outro.comic"] = NetValue.FromString(_hostComic);
             values[PresentationKeys.OutroSkip] = NetValue.FromBool(director._skipCelebration);
             values[PresentationKeys.OutroNext] = NetValue.FromInt(CountPresses(director, phase, out bool waits));
             values[PresentationKeys.OutroWaits] = NetValue.FromBool(waits);
@@ -278,6 +288,8 @@ internal static class GolferOutroFollow
     {
         Steps.Reset();
         _host = null;
+        _hostCups = -1;
+        _comicStates = string.Empty;
         _hostSeed = _hostNext = 0;
         _hostSkip = false;
         _hostSpeech = SpeechProgress.None;
@@ -302,6 +314,51 @@ internal static class GolferOutroFollow
         _hostNext = values.OutroNext;
         _hostSpeech = values.OutroSpeech;
         _hostWaits = values.OutroWaits;
+    }
+
+    public static bool Take(string key, NetValue value)
+    {
+        if (key == "outro.cups")
+        {
+            if (value.Kind == NetValueKind.Whole && value.WholeValue is >= 0 and <= 100000)
+            {
+                _hostCups = (int)value.WholeValue;
+            }
+
+            return true;
+        }
+
+        if (key == "outro.comic")
+        {
+            string text = value.Text ?? string.Empty;
+            if (value.Kind == NetValueKind.Text && text.Length is > 0 and <= 31 && text.All(c => c is >= '0' and <= '3'))
+            {
+                _comicStates = text;
+            }
+
+            return true;
+        }
+
+        return false;
+    }
+
+    public static void Install(HarmonyLib.Harmony harmony, List<string> failed) =>
+        Campaign.Scenes.ScenePatches.Prefix(harmony, failed, typeof(GolferComicProgress), nameof(GolferComicProgress.GetStates),
+            typeof(GolferOutroFollow), nameof(ComicStatesPrefix));
+
+    private static bool ComicStatesPrefix(Il2CppStructArray<GolferComicStripState> states)
+    {
+        if (_director == null || _ended || _comicStates.Length != states.Length)
+        {
+            return true;
+        }
+
+        for (int i = 0; i < states.Length; i++)
+        {
+            states[i] = (GolferComicStripState)(_comicStates[i] - '0');
+        }
+
+        return false;
     }
 
     /// <summary>Friend, every frame while playing: follows the host's outro (a few game calls at most a frame). Never throws.</summary>
@@ -414,6 +471,10 @@ internal static class GolferOutroFollow
             }
 
             _director = director;
+            if (_hostCups >= 0)
+            {
+                director._cupsBeforeWin = _hostCups;
+            }
             _cupsHere = director._cupsBeforeWin;
             SeedBeforeStaging();
             director.PlayToEnd();
@@ -607,10 +668,13 @@ internal static class GolferOutroFollow
         }
 
         int seen = ProfileData.Instance is ProfileData profile && profile != null ? profile.golferComicStripsSeen : -1;
+        if (_seenBefore >= 0 && ProfileData.Instance is { } ownProfile)
+        {
+            ownProfile.golferComicStripsSeen = _seenBefore;
+        }
         string strips = _seenBefore < 0 || seen < 0 ? "this profile's comic marks not read"
             : seen == _seenBefore ? "no new comic strip marked seen on this profile"
-            : $"comic strips now marked seen on this profile: {Strips(seen)} (were {Strips(_seenBefore)}; the game's own save of them is held while following, " +
-              "so they're written with this PC's next profile save that gets through: shared progress at the run's end)";
+            : $"the comic temporarily marked {Strips(seen)} seen; this profile's original marks {Strips(_seenBefore)} were restored";
         ModLog.Info($"Golfer outro: {(cutShort ? $"ended here ({why ?? "cut short"})" : "done here, in step")}; {Steps.Continued} comic page(s) moved on for {LogNames.HostTag()}" +
             $"{(Speech.RanOut > 0 ? $", {Speech.RanOut} line(s) of this PC's dialogue went on after theirs" : string.Empty)}; {strips}.");
         _director = null;

@@ -47,6 +47,7 @@ internal static class MatchPresentation
     public static void HostStart()
     {
         MatchIntro.HostStart();
+        SquadSpeech.HostStart();
         Campaign.Menus.GameMenuCapture.RememberForwards();
         MatchPicks.HostStart();
         CultistForms.HostStart();
@@ -64,6 +65,23 @@ internal static class MatchPresentation
     public static void ReadHost(Dictionary<string, NetValue> values, Func<UnityEngine.Object, NetValue> refOf)
     {
         MatchIntro.ReadHost(values);
+        try
+        {
+            SquadSpeech.ReadHost(values);
+        }
+        catch (Exception ex)
+        {
+            Failed("reading squad dialogue", ex);
+        }
+
+        try
+        {
+            OctopusVisuals.ReadHost(values);
+        }
+        catch (Exception ex)
+        {
+            Failed("reading tentacle visuals", ex);
+        }
         GolferOutroFollow.ReadHost(values);
         GolferTiers.ReadHost(values, refOf);
         MatchPicks.ReadHost(values, refOf);
@@ -94,6 +112,8 @@ internal static class MatchPresentation
     {
         _resolve = resolve;
         _playing = true;
+        SquadSpeech.Begin();
+        OctopusVisuals.Begin();
         Values.Reset();
         _bannerHeard = _bannerPlayed = false;
         _rewardFadeHeard = null;
@@ -111,7 +131,7 @@ internal static class MatchPresentation
     }
 
     /// <summary>Friend: one HUD value. True when it's a presentation value (taken here; the HUD channel writes it nowhere else).</summary>
-    public static bool Take(string key, NetValue value) => Values.Take(key, value);
+    public static bool Take(string key, NetValue value) => OctopusVisuals.Take(key, value) || SquadSpeech.Take(key, value) || GolferOutroFollow.Take(key, value) || Values.Take(key, value);
 
     /// <summary>Friend: a HUD message has been read: each part follows the host's values. Never throws.</summary>
     public static void AfterMessage()
@@ -157,6 +177,8 @@ internal static class MatchPresentation
         }
 
         _playing = false;
+        SquadSpeech.End();
+        OctopusVisuals.End();
         GolferOutroFollow.End(matchLoaded);
         GolferTiers.End(matchLoaded);
         MatchPicks.End();
@@ -179,6 +201,8 @@ internal static class MatchPresentation
         BannerBackdrop.Tick();
         if (_playing)
         {
+            SquadSpeech.Tick();
+            OctopusVisuals.Tick();
             GolferOutroFollow.Tick();
         }
 
@@ -322,6 +346,11 @@ internal static class MatchPresentation
 internal static class MatchPresentationPatches
 {
     /// <summary>Adds a line to <paramref name="failed"/> for each patch that couldn't go in.</summary>
-    public static void Install(HarmonyLib.Harmony harmony, List<string> failed) => MatchIntro.Install(harmony, failed);
+    public static void Install(HarmonyLib.Harmony harmony, List<string> failed)
+    {
+        MatchIntro.Install(harmony, failed);
+        GolferOutroFollow.Install(harmony, failed);
+        OctopusVisuals.Install(harmony, failed);
+    }
 }
 #endif

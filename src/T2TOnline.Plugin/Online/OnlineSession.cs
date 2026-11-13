@@ -1429,7 +1429,13 @@ internal sealed partial class OnlineSession
         _localKeyboard = null;
         _controls = null;
         _friend = null;
-        _direct = null;
+        // Hosting also passes through EndFriendSide while shutting down. Keep its
+        // transport until the host has sent its goodbye and the outer cleanup disposes it.
+        if (_host == null)
+        {
+            Step("closing the friend's direct network", () => _direct?.Dispose());
+            _direct = null;
+        }
         LogRetries("to the host", _friendRetrying);
         _friendRetrying = null;
         Step("stopping the match stream from the host", () => _relay.StopFriend(reason, backToMenu: !_gameClosing));

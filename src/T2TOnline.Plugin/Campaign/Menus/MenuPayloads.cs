@@ -194,6 +194,7 @@ internal static class MenuPayloads
         else if (menu.TryCast<PermanentUnlockMenu>() is { } unlocks)
         {
             UnlockViews.Read(unlocks, values);
+            HostUnlockScreen.Read(unlocks, items);
         }
         else if (menu.TryCast<CanadaCurseMenu>() is { } curse)
         {

@@ -356,6 +356,27 @@ internal static class CanadaViews
     /// <summary>True once <paramref name="menu"/> has shown its cards (a friend's copy: the host's highlight has something to land on; the host's: <see cref="CardsGroup"/>).</summary>
     public static bool CardsUp(CanadaCurseMenu menu) => (menu.m_Cards?.Count ?? 0) > 0;
 
+    public static void AnimateWhilePaused(CanadaCurseMenu menu)
+    {
+        // Match playback mirrors the host's paused physics clock; these are UI
+        // characters, whose animations must continue while a tariff is chosen.
+        if (menu.m_PucklinPreview?.ForwardSkeleton is { } pucklin)
+        {
+            if (pucklin.GetComponent<Il2CppSpine.Unity.SkeletonAnimation>() is { } animation)
+            {
+                animation.unscaledTime = true;
+            }
+        }
+
+        if (menu.m_HatfreezePreview?.ForwardSkeleton is { } hatfreeze)
+        {
+            if (hatfreeze.GetComponent<Il2CppSpine.Unity.SkeletonAnimation>() is { } animation)
+            {
+                animation.unscaledTime = true;
+            }
+        }
+    }
+
     /// <summary>Friend: true once the host's curse cards are up, as its menu's values say.</summary>
     public static bool HostCardsUp(MirroredMenu menu) => menu.Values.TryGetValue(CardsTarget, out int up) && up == 1;
 

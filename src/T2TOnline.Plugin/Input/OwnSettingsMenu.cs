@@ -48,6 +48,9 @@ internal sealed class OwnSettingsMenu
     /// <summary>True once the menu was found up and it has since gone (destroyed, hidden or hiding).</summary>
     public bool Gone => _menu != null && (_menu.WasCollected || _menu.IsHidden || _menu.IsHiding);
 
+    /// <summary>The hide has actually completed, rather than merely started its animation.</summary>
+    public bool FullyClosed => Menu == null || (_menu!.IsHidden && !_menu.IsHiding);
+
     /// <summary>The menu's Controls tab (its remapper's owner), once the menu is up; null before, or if the menu has none.</summary>
     public InputSettingsUI? Inputs => _inputs == null || _inputs.WasCollected ? null : _inputs;
 
@@ -150,6 +153,12 @@ internal sealed class OwnSettingsMenu
         if (menu != null && !menu.IsHidden && !menu.IsHiding)
         {
             menu.HandleBack(false);
+            if (!menu.IsHidden && !menu.IsHiding)
+            {
+                // HandleBack may only leave a settings subsection. A close requested
+                // by the session must finish hiding the menu, not strand the input lend.
+                _ = menu.Hide();
+            }
         }
     }
 

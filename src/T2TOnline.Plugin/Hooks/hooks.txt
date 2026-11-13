@@ -1150,6 +1150,25 @@ Tape2Tape.Hockey.UI.MetaTeamItem::IsUnlocked
 Tape2Tape.Hockey.UI.MetaTeamItem::_IsUnlocked_k__BackingField
 Tape2Tape.Hockey.UI.MetaTeamItem::m_Anim
 Tape2Tape.Hockey.UI.MetaTeamItem::IS_UNLOCKED
+Tape2Tape.Hockey.UI.ChooseMetaMenu::GetNewUnlocks  # client never reveals this profile's squads while viewing the host
+Tape2Tape.Hockey.UI.ChooseMetaMenu::GetDifficultyUnlock  # client never reveals this profile's difficulties
+Tape2Tape.Hockey.UI.PermanentUnlockData::UnlockedSquad
+Tape2Tape.Hockey.UI.PermanentUnlockData::UnlockedPowerUp
+Tape2Tape.Hockey.UI.PermanentUnlockData::UnlockedSkater
+Tape2Tape.Hockey.UI.PermanentUnlockData::UnlockedDifficulty
+Tape2Tape.Hockey.UI.PermanentUnlockData::AssociatedSquad
+Tape2Tape.Hockey.UI.PermanentUnlockData::AssociatedTeamOtherwise
+Tape2Tape.Hockey.UI.PermanentUnlockData::.ctor  # called only: display data, never an unlock grant
+Rogue.Relics.Controllers.OctopusAttackRelicController::OnInitialize  # capture the controller for visual sampling only
+Rogue.Relics.Controllers.OctopusAttackRelicController::OnDestroy  # release the visual sampler's reference
+Rogue.Relics.Controllers.OctopusAttackRelicController::_pool
+Rogue.Relics.Controllers.OctopusAttackRelicController::Config  # read only
+Rogue.Relics.Controllers.OctopusAttackRelicController.Tentacle::renderer
+Rogue.Relics.Controllers.OctopusAttackRelicController.Tentacle::eruptRenderer
+State.GolferPreTransformSpeech::m_ShownAnchors
+State.GolferOutro.GolferOutroDirector::_cupsBeforeWin  # host's cup count for the client outro, not a profile write
+Tape2Tape.Customization.UI.SkaterPreviewInUI::ForwardSkeleton
+Spine.Unity.SkeletonAnimation::unscaledTime  # Canada UI characters continue animating while match time is paused
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::PowerUpRewards
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::BenchRewards
 Tape2Tape.Hockey.UI.SkaterPowerupRewardMenu.Metadata::.ctor  # called only: the power-up and bench-power forms, applyChoice false

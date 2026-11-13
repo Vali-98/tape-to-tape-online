@@ -917,7 +917,7 @@ internal sealed partial class FriendMenus
         }
 
         view.WaitUnlocksUntil = 0;
-        if (UnlockViews.OwnCount == 0)
+        if (menu.State.Data.Whole("unlock.count") == 0)
         {
             NoteUnlocks(view, "you unlocked nothing new this run");
             view.NoteWord = LobbyWords.NoteNoNewUnlocks;
@@ -941,16 +941,11 @@ internal sealed partial class FriendMenus
     /// <summary>The new-unlocks menu's data with this player's own unlocks (a note instead when there are none to show).</summary>
     private PermanentUnlockMenu.Metadata? PrepareUnlocks(View view, MenuData data, out string problem)
     {
-        PermanentUnlockMenu.Metadata? request = UnlockViews.Request(data, out problem, out bool none);
-        if (none)
-        {
-            NoteUnlocks(view, $"none of yours shows on this screen ({UnlockViews.OwnText()})");
-            return null;
-        }
+        PermanentUnlockMenu.Metadata? request = HostUnlockScreen.Build(data, out problem);
 
         if (request != null)
         {
-            Log($"Menus: {view.LogId} shows {UnlockViews.Describe(data, request)} here (this PC's own progress, at its own thresholds).");
+            Log($"Menus: {view.LogId} shows the host's {request.Unlocks.Count} new unlock(s) here without granting them to this profile.");
         }
 
         return request;
@@ -1170,6 +1165,22 @@ internal sealed partial class FriendMenus
 
         if (request == null || ui == null)
         {
+            if (view.Type is CanadaViews.Type or MenuPayloads.PermanentUnlock && !view.KeptOff)
+            {
+                if (view.PresentationWaitUntil == 0)
+                {
+                    view.PresentationWaitUntil = FrameClock.Seconds + 20;
+                }
+
+                if (FrameClock.Seconds < view.PresentationWaitUntil)
+                {
+                    Wait(view, problem);
+                    view.WaitScene = true;
+                    view.RetryAt = FrameClock.Seconds + SceneRetrySeconds;
+                    return;
+                }
+            }
+
             EventViews.Disarm(view.Event);
             view.Event = null;
             DisarmRunStart(view);
@@ -3349,6 +3360,8 @@ internal sealed partial class FriendMenus
         public int DressLogs { get; set; }
 
         public double RetryAt { get; set; }
+
+        public double PresentationWaitUntil { get; set; }
 
         public string OfferKey { get; set; } = string.Empty;
 

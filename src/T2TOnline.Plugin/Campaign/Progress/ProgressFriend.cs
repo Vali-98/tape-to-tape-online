@@ -1896,6 +1896,11 @@ internal sealed class ProgressFriend : IProgressTarget
     /// </summary>
     private void SaveComicMarks(bool gameClosing)
     {
+        if (!ModSettings.ShareProgress)
+        {
+            return;
+        }
+
         try
         {
             ProfileData? profile = ProfileData.Instance;

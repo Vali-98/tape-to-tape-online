@@ -324,7 +324,7 @@ internal sealed partial class OnlineSession
             case OwnMenuState.Open:
                 StepOpen(now, view);
                 break;
-            case OwnMenuState.Closing when view.Menu == null || view.Gone:
+            case OwnMenuState.Closing when view.FullyClosed:
                 FinishOwnMenu(now, "its menu closed");
                 break;
         }
@@ -633,23 +633,26 @@ internal sealed partial class OnlineSession
     }
 
     /// <summary>
-    /// The friend's side is ending (<paramref name="reason"/>) with their own menu open: it stays open on their own game, their
-    /// device stays where it was lent (set as a give-back sets it), and nothing more is sent. Each step on its own: a flow left
+    /// The friend's side is ending (<paramref name="reason"/>): close its own menus and release the device lend.
+    /// Each step runs on its own: a flow left
     /// under way would keep the next session's device from being read.
     /// </summary>
     private void EndOwnMenu(string reason)
     {
+        OwnSettingsMenu? pendingSettings = _ownMenu.HoldsDevice && _ownMenuView?.Menu == null ? _ownMenuView : _lateMenu;
         Step("ending My Settings", EndMySettings); // the shortcut on the host's pause menu (OnlineSession.MySettings.cs)
         EndOwnUnlocksLend(reason); // the new-unlocks screen's lend ends the same way (OnlineSession.OwnUnlocks.cs)
         if (_ownMenu.HoldsDevice)
         {
+            Step("closing your own remapper as the session ends", () => _ownMenuView?.OpenMapper?.Close(true));
+            Step("closing your own settings as the session ends", () => _ownMenuView?.Close());
             if (_localPad is { LentTo: >= 0 } pad)
             {
                 Step("leaving your pad where it was lent", () => _padBack = pad.EndLend());
             }
 
             Step("locking your own UI again", () => FriendUi.ResumeAfterOwnMenu($"the session ended: {reason}"));
-            ModLog.Info($"Your controls: the session ended ({reason}) while your own menu was open; it stays open on your game, and your device is yours again.");
+            ModLog.Info($"Your controls: the session ended ({reason}) while your own menu was open; the menu closes and your device is yours again.");
             _ownMenu.Abort(Now, fellBack: false);
         }
 
@@ -660,7 +663,11 @@ internal sealed partial class OnlineSession
 
         _ownMenu = new OwnMenuFlow();
         _ownMenuView = null;
-        _lateMenu = null;
+        _lateMenu = pendingSettings;
+        if (_lateMenu != null)
+        {
+            _lateMenuUntil = Now + LateMenuMicros;
+        }
         _keyboardLent = false;
         _lendPlayer = -1;
         _padSwapJoystick = int.MinValue;

@@ -267,6 +267,12 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
 
     public void Dispose()
     {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _disposed = true;
         _stop.Cancel();
         _listener?.Stop();
         lock (_gate)
@@ -284,6 +290,8 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
     }
 
     private readonly record struct DirectMessage(ulong Peer, Channel Channel, byte[] Payload);
+
+    private bool _disposed;
 
     private sealed class DirectConnection : IDisposable
     {

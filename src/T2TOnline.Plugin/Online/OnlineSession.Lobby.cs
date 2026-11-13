@@ -483,12 +483,22 @@ internal sealed partial class OnlineSession
                 SayFailure();
                 break;
             case LobbyEffect.CreateLobby:
-
+                try
+                {
+                    _direct?.Dispose();
                     _direct = new DirectNetwork();
                     _direct.Host(ModSettings.DirectPort);
                     _self = _direct.SelfId;
                     _directCreated = true;
-
+                }
+                catch (Exception ex)
+                {
+                    ModLog.Error("Lobby: the direct listener couldn't start", ex);
+                    _direct?.Dispose();
+                    _direct = null;
+                    _directCreated = false;
+                    LobbyCallFailed();
+                }
                 break;
             case LobbyEffect.StartHosting:
                 try

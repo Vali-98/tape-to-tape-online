@@ -95,6 +95,8 @@ internal static partial class MenuPatches
         // takes the host's offers in place of its rolls and never applies; no benchwarmer reveal is written on a friend.
         InstallRunStart(harmony, failed, shows, closes);
         Patch(harmony, failed, typeof(MetaTeamItem), "Refresh", postfix: nameof(HostSquadPostfix));
+        Patch(harmony, failed, typeof(ChooseMetaMenu), "GetNewUnlocks", prefix: nameof(ClientSquadRevealsPrefix));
+        Patch(harmony, failed, typeof(ChooseMetaMenu), "GetDifficultyUnlock", prefix: nameof(ClientDifficultyRevealsPrefix));
         try
         {
             harmony.Patch(AccessTools.Method(typeof(Il2CppUnlocks.UnlockSystem), "IsUnlocked", new[] { typeof(string) }),
@@ -204,6 +206,28 @@ internal static partial class MenuPatches
     }
 
     private static bool RewardApplyPrefix() => !FollowingHost;
+
+    private static bool ClientSquadRevealsPrefix(ref Il2CppSystem.Collections.Generic.HashSet<string> __result)
+    {
+        if (!FollowingHost)
+        {
+            return true;
+        }
+
+        __result = new Il2CppSystem.Collections.Generic.HashSet<string>();
+        return false;
+    }
+
+    private static bool ClientDifficultyRevealsPrefix(ref Il2CppSystem.Collections.Generic.HashSet<int> __result)
+    {
+        if (!FollowingHost)
+        {
+            return true;
+        }
+
+        __result = new Il2CppSystem.Collections.Generic.HashSet<int>();
+        return false;
+    }
 
     private static bool HostAccessPrefix(Il2CppUnlocks.UnlockSystem __instance, string id, ref bool __result)
     {

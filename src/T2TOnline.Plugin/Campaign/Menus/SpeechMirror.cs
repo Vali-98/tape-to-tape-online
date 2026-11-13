@@ -133,6 +133,7 @@ internal static partial class SpeechMirror
         }
 
         HostBegin(menu, PucklinSlot, bubbles, curse.m_PucklinAnchor, "Pucklin");
+        Streaming.SquadSpeech.WatchCanada(bubbles);
         HostBegin(menu, HatfreezeSlot, bubbles, curse.m_HatfreezeAnchor, "Hatfreeze");
     }
 
@@ -335,6 +336,8 @@ internal static partial class SpeechMirror
         {
             return;
         }
+
+        CanadaViews.AnimateWhilePaused(curse);
 
         SpeechBubbleController? bubbles = curse.m_Metadata?.SpeechBubbles;
         if (bubbles == null || curse.m_PucklinAnchor == null || curse.m_HatfreezeAnchor == null)

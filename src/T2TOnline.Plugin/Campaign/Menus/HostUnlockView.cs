@@ -63,7 +63,7 @@ internal static class HostUnlockView
             HostSnapshots.Add(menu.Pointer, snapshot);
         }
 
-        if (values.Count + snapshot.Count + 1 > MenuData.MaxValues)
+        if (values.Count + snapshot.Count + 4 > MenuData.MaxValues)
         {
             throw new InvalidOperationException("The host's unlock view exceeds the menu limit.");
         }
@@ -74,12 +74,17 @@ internal static class HostUnlockView
         {
             string states = string.Concat(Il2CppLists.Items(squads.m_MetaItems).Where(i => i.CurrentSquad != null)
                 .Select(i => Key(i.CurrentSquad.id) + (i.IsUnlocked ? "1" : "0")));
-            if (Encoding.UTF8.GetByteCount(states) > NetValue.MaxStringBytes)
+            if (states.Length > 4 * 255)
             {
                 throw new InvalidOperationException("The host's squad view exceeds the menu limit.");
             }
 
-            values.Add(new("hostSquads", NetValue.FromString(states)));
+            for (int chunk = 0; chunk < 4; chunk++)
+            {
+                int start = chunk * 255;
+                values.Add(new("hostSquads" + chunk, NetValue.FromString(start < states.Length
+                    ? states.Substring(start, Math.Min(255, states.Length - start)) : string.Empty)));
+            }
         }
     }
 
@@ -130,7 +135,11 @@ internal static class HostUnlockView
             LastChunks[chunk] = current;
         }
 
-        string squads = data.Text("hostSquads");
+        string squads = data.Text("hostSquads0") + data.Text("hostSquads1") + data.Text("hostSquads2") + data.Text("hostSquads3");
+        if (squads.Length == 0)
+        {
+            squads = data.Text("hostSquads");
+        }
         changed |= squads != _lastSquads;
         if (!changed)
         {

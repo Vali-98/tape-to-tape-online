@@ -96,7 +96,7 @@ internal static partial class MenuPatches
         // Host: an event NPC's line as it starts. Every bubble line in the game is resolved here, once per line (and once
         // more for a stacking one); SpeechBubbleController.Show itself isn't patched: its CancellationToken and
         // Nullable<AnchorSide> are 8-byte structs passed by value, which the interop's detour reads as pointers.
-        SpeechReady = Patch(harmony, failed, typeof(SpeechBubbleController), "ResolveDefaults", prefix: nameof(SpeechLinePrefix));
+        SpeechReady = Patch(harmony, failed, typeof(SpeechBubbleController), "ResolveDefaults", prefix: nameof(SpeechLinePrefix), postfix: nameof(SpeechClockPostfix));
 
         // The speech mirror's presses and the cards that wait for the host's (MenuPatches.Speech.cs).
         InstallSpeech(harmony, failed);
@@ -118,6 +118,15 @@ internal static partial class MenuPatches
         catch (Exception ex)
         {
             Failed("NPC line", ex);
+        }
+    }
+
+    private static void SpeechClockPostfix(SpeechLineData __result)
+    {
+        if (FollowingHost && __result != null)
+        {
+            // A client's physics/playback clock can be paused while UI dialogue runs.
+            __result.UseUnscaledTime = true;
         }
     }
 
