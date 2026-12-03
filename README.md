@@ -41,3 +41,5 @@ The isolated copies use one separate `T2TTestIsolation.dll` for saves and input 
 ## Acknowledgement
 
 Based on [Zhaeroth's original T2T Online](https://github.com/Zhaeroth/tape-to-tape-online). Thanks to Excellent Rectangle for Tape to Tape, and to MelonLoader, HarmonyX and Il2CppInterop contributors. Original license and attribution are retained in [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+
+<a href="https://ko-fi.com/vali98"><img src="https://storage.ko-fi.com/cdn/kofi5.png?v=6" alt="Support me on Ko-fi" height="72"></a>
