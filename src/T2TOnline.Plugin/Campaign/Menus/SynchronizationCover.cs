@@ -16,6 +16,7 @@ internal static class SynchronizationCover
     private static bool _wanted;
     private static bool _hosting;
     private static bool _captureDestination;
+    private static string _requestedMap = string.Empty;
     private static LoadingScreen? _held;
     private static string? _originalText;
     private static int _releasedScene = int.MinValue;
@@ -25,6 +26,10 @@ internal static class SynchronizationCover
     {
         if (_installed) return;
         var harmony = new HarmonyLib.Harmony("t2tonline.native-loading-parity");
+        harmony.Patch(AccessTools.Method(typeof(LoadingScreenManager), "LoadScene", new[] { typeof(string), typeof(bool) }),
+            prefix: new HarmonyMethod(typeof(SynchronizationCover), nameof(CaptureMapDestination)));
+        harmony.Patch(AccessTools.Method(typeof(LoadingScreenManager), "LoadSceneAfterCleanup", new[] { typeof(string), typeof(bool) }),
+            prefix: new HarmonyMethod(typeof(SynchronizationCover), nameof(CaptureMapDestination)));
         harmony.Patch(AccessTools.Method(typeof(LoadingScreen), nameof(LoadingScreen.RequestHideLoadingScreen)),
             prefix: new HarmonyMethod(typeof(SynchronizationCover), nameof(HidePrefix)));
         harmony.Patch(AccessTools.Method(typeof(LoadingScreen), "Update"),
@@ -33,6 +38,16 @@ internal static class SynchronizationCover
         harmony.Patch(AccessTools.Method(typeof(LoadingScreen), "Awake"),
             postfix: new HarmonyMethod(typeof(SynchronizationCover), nameof(AwakePostfix)));
         _installed = true;
+    }
+
+    private static void CaptureMapDestination(string __0)
+    {
+        // sceneHelper is empty for Continue Run in this game build. Capture the
+        // actual request, before its async cleanup/Instantiate creates the loader.
+        // Limit this override to the map transition; other load paths are unchanged.
+        _requestedMap = __0 == WorldMap.MapScene ? WorldMap.MapScene : string.Empty;
+        if (_requestedMap.Length > 0 && CampaignRelay.Current is { Hosting: true, Friends.Count: > 0 })
+            ModLog.Info("Loading screen: captured world-map destination from the scene request.");
     }
 
     public static void Show(bool visible, bool hosting)
@@ -97,6 +112,7 @@ internal static class SynchronizationCover
             {
                 _captureDestination = false;
                 string destination = LoadingScreen.sceneHelper ?? string.Empty;
+                if (_requestedMap.Length > 0) destination = _requestedMap;
                 if (destination == WorldMap.TitleScene || (!_hosting &&
                     CampaignRelay.Current?.View?.Screen == "match" && destination == WorldMap.MapScene))
                 {

@@ -13,6 +13,8 @@
 Michsky.LSS.LoadingScreen::RequestHideLoadingScreen
 Michsky.LSS.LoadingScreen::Update
 Michsky.LSS.LoadingScreen::Awake
+Michsky.LSS.LoadingScreenManager::LoadScene
+Michsky.LSS.LoadingScreenManager::LoadSceneAfterCleanup
 Sentry.Unity.SentryInitialization::Init
 Sentry.Unity.Native.SentryNative::ReinstallBackend
 Ua2CoreInitializeCallback::Register
