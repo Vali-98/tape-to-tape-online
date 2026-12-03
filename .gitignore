@@ -13,6 +13,7 @@ TestResults/
 # Game-derived files never enter the repository: interop assemblies, decompiled
 # listings, logs, stream recordings, saves and save backups stay on the developer's PC.
 lib/game/
+/game/
 dumps/
 *.t2tstream
 *.t2tsnap
@@ -28,6 +29,16 @@ ui-check/
 Directory.Build.local.props
 *.local.props
 .env
+.env.*
+!.env.example
+!.env.*.example
+*.local.ps1
+*.local.json
+
+# Machine-local assistant/cloud configuration (may contain paths or credentials).
+.agents/
+.codex/
+.aws/
 
 # Editor and assistant tool files
 .claude/

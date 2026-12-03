@@ -205,6 +205,16 @@ public enum MessageType : byte
     /// <c>Campaign.NotificationMessage</c>), for friends' games to show the same ones with their own objects.
     /// </summary>
     Notification = 88,
+    /// <summary>Host begins a numbered menu restoration baseline.</summary>
+    MenuBaselineBegin = 89,
+    /// <summary>Host completed the menu baseline and its attachments.</summary>
+    MenuBaselineEnd = 90,
+    /// <summary>Client applied the numbered menu baseline in its matching scene.</summary>
+    MenuBaselineAck = 91,
+    /// <summary>Host releases a client's numbered presentation cover.</summary>
+    MenuBaselineRelease = 92,
+    /// <summary>Client prepared the scene behind its retained native loading screen.</summary>
+    MenuScenePrepared = 93,
 
     // Progress (112-127)
 

@@ -689,7 +689,10 @@ internal sealed partial class ModRuntime
 
         Campaign.Menus.MenuPanel.Draw();
         StatusOverlay.Draw(_online.Status);
-        StatusOverlay.Draw(_online.NetLines, right: true);
+        if (Startup.ModSettings.DevTools)
+        {
+            StatusOverlay.Draw(_online.NetLines, right: true);
+        }
         _panel?.OnGUI();
     }
 

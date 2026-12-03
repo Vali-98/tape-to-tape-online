@@ -215,7 +215,7 @@ public sealed class CampaignHost
 
                 Follows.Record(sender, report);
                 return true;
-            case MessageType.ProgressResend or MessageType.ProgressRunRequest:
+            case MessageType.ProgressResend or MessageType.ProgressRunRequest or MessageType.MenuBaselineAck or MessageType.MenuScenePrepared:
                 return FriendMessages?.Invoke(sender, header.Type, ref reader) == true;
             default:
                 return false;
@@ -332,7 +332,8 @@ public sealed class CampaignClient
                 Follower.OfferView(view!);
                 return true;
             case MessageType.MenuOpen or MessageType.MenuNav or MessageType.MenuSelect or MessageType.MenuClick or MessageType.MenuAttachment or
-                MessageType.Notification or MessageType.ProgressEvent or MessageType.ProgressStatus or MessageType.ProgressRunCopy:
+                MessageType.Notification or MessageType.ProgressEvent or MessageType.ProgressStatus or MessageType.ProgressRunCopy or
+                MessageType.MenuBaselineBegin or MessageType.MenuBaselineEnd or MessageType.MenuBaselineRelease:
                 if (OtherMessages?.Invoke(header.Type, ref reader) == true)
                 {
                     return true;

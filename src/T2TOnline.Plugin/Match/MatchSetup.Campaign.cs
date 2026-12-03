@@ -400,6 +400,33 @@ internal static partial class MatchSetup
             return CampaignStep.Waiting;
         }
 
+        // A restarted client has never initialized a campaign map. Jumping from
+        // the title directly into hockey leaves reward/end-of-game dependencies
+        // missing (RewardCounter.Initialize then aborts the scene installer).
+        // Build the host's map context first, using the already protected host run.
+        if (load.MapWarmupStarted)
+        {
+            if (!Campaign.Scenes.WorldMap.MapLoaded)
+            {
+                load.WaitFor("the host run's world map initialization");
+                return CampaignStep.Waiting;
+            }
+        }
+        else if (Campaign.Scenes.WorldMap.SceneName == MenuScene)
+        {
+            if (Campaign.Scenes.WorldMap.Loading)
+            {
+                load.WaitFor("the previous scene load");
+                return CampaignStep.Waiting;
+            }
+
+            if (!Campaign.Scenes.WorldMap.Load(MapScene, out problem)) return CampaignStep.Failed;
+            load.MapWarmupStarted = true;
+            load.WaitFor("the host run's world map initialization");
+            ModLog.Info("Match setup: initializing the host run's world map before joining an active campaign match.");
+            return CampaignStep.Waiting;
+        }
+
         // The game's loading transition first, as the host's game shows it before loading its match (a frame or two).
         if (!Campaign.Menus.FriendTransitions.LoadReady(Campaign.Menus.FriendTransitions.HostMatch, out string showing))
         {
@@ -1320,6 +1347,7 @@ internal static partial class MatchSetup
 
         /// <summary>True while the run sync loads the host's run for it.</summary>
         public bool Applying { get; set; }
+        public bool MapWarmupStarted { get; set; }
 
         /// <summary>The run sync's answer, acted on in the next step.</summary>
         public FollowResult? Result { get; set; }

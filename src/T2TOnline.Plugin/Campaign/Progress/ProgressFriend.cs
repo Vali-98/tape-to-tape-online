@@ -22,7 +22,6 @@ using Il2CppTape2Tape.Hockey.UI;
 using Il2CppUnlocks;
 using T2TOnline.Core.Campaign;
 using T2TOnline.Core.Diagnostics;
-using T2TOnline.Core.Lobby;
 using T2TOnline.Core.Serialization;
 using T2TOnline.Plugin.Client;
 using T2TOnline.Plugin.Diagnostics;
@@ -152,7 +151,6 @@ internal sealed class ProgressFriend : IProgressTarget
     private readonly ProgressRunEnds _runEnds = new();
     private readonly QuietBurst _cameAgain = new(CameAgainQuietMicros);
     private readonly NoticeSink _notify;
-    private readonly NoticeAboutSink _notifyAbout;
     private readonly string _hostTag;
     private string? _ownSquad;
     private bool _haveOwnSquad;
@@ -193,7 +191,6 @@ internal sealed class ProgressFriend : IProgressTarget
         _relay = relay;
         _matches = context.Matches;
         _notify = context.Notify;
-        _notifyAbout = context.NotifyAbout;
         _kept = kept;
         _credit = credit;
         _entityCredit = entityCredit;
@@ -321,8 +318,8 @@ internal sealed class ProgressFriend : IProgressTarget
     }
 
     /// <summary>
-    /// The host's progress status: whether it shares progress at all (said once in the log and the status box when
-    /// it's off, and again when it's back on), what it keeps for this PC and its newest batch (missing ones are asked for).
+    /// Legacy progress status bookkeeping. Profile sharing is retired, so this
+    /// never produces sharing-enabled/disabled notices.
     /// False when it's malformed.
     /// </summary>
     public bool ReceiveStatus(ref BitReader reader)
@@ -341,22 +338,7 @@ internal sealed class ProgressFriend : IProgressTarget
 
         NoteHostingSession(sessionBefore);
         NoteNotEntitled();
-        if (_hostSharing != status.Sharing)
-        {
-            if (!status.Sharing)
-            {
-                ModLog.Warn($"Progress: {LogNames.HostTag()} has ShareProgress off: what you earn together isn't sent to this PC (nothing counts on your profile " +
-                    "from this session until they turn it on).");
-                _notifyAbout(_relay.FollowedHost, NoticeId.SharingOff, SafeText.Clean(_relay.HostName, 32));
-            }
-            else if (_hostSharing == false)
-            {
-                ModLog.Info($"Progress: {LogNames.HostTag()} turned ShareProgress back on: what you earn together counts on this PC's profile again.");
-                _notifyAbout(_relay.FollowedHost, NoticeId.SharingOn, SafeText.Clean(_relay.HostName, 32));
-            }
-
-            _hostSharing = status.Sharing;
-        }
+        _hostSharing = status.Sharing;
 
         return true;
     }

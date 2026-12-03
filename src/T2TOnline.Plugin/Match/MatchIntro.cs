@@ -67,9 +67,10 @@ internal static class MatchIntro
     private static double _hostPresentHeardAt = double.NaN;
     private static double _friendPresentAt = double.NaN;
     private static bool _friendPresentLogged;
-    private static IntroStep? _hostStep;
-    private static Il2CppUI.TeamPresentation? _friendPresentation;
-    private static bool _presentationEnded;
+    private static bool _joiningInProgress;
+    private static bool _hostIntroOver;
+    private static bool _latePresentationEnded;
+    public static bool JoiningFinishedIntro => _joiningInProgress && _hostIntroOver;
 
     /// <summary>
     /// Host: true while the match relay's loading barrier holds the match for friends (the match relay sets it). The intro
@@ -176,15 +177,15 @@ internal static class MatchIntro
     // ---------------------------------------------------------------- friend
 
     /// <summary>Friend: a host's match is loading here (the match relay): this match's intro waits for the host's.</summary>
-    public static void ArmFriend()
+    public static void ArmFriend(bool joiningInProgress = false)
     {
         ReleaseFriend("the next match is loading");
         Gate.Reset();
         Canada.Reset();
         _armed = true;
-        _hostStep = null;
-        _friendPresentation = null;
-        _presentationEnded = false;
+        _joiningInProgress = joiningInProgress;
+        _hostIntroOver = false;
+        _latePresentationEnded = false;
         _friendGoAt = _hostPresentHeardAt = _friendPresentAt = double.NaN;
         _friendPresentLogged = false;
     }
@@ -224,11 +225,7 @@ internal static class MatchIntro
         try
         {
             long now = FrameClock.Micros;
-            _hostStep = values.IntroStepNow;
-            if (_hostStep == IntroStep.Presenting)
-            {
-                _presentationEnded = false;
-            }
+            _hostIntroOver = values.IntroStepNow == IntroStep.Over;
             Canada.Host(values.CanadaNow, values.IntroStepNow);
             if (values.IntroStepNow == IntroStep.Presenting && double.IsNaN(_hostPresentHeardAt))
             {
@@ -241,7 +238,6 @@ internal static class MatchIntro
                 Open(Explain(reason));
             }
 
-            FinishPresentation();
         }
         catch (Exception ex)
         {
@@ -265,7 +261,20 @@ internal static class MatchIntro
                 Open(Explain(reason));
             }
 
-            FinishPresentation();
+            // A restarted client joining a match already in progress must not
+            // replay an intro while the host's pause freezes that animation.
+            // Normal match starts still show both splashes in full.
+            if (JoiningFinishedIntro && !_latePresentationEnded && Il2CppUI.TeamPresentation.IsPlaying)
+            {
+                var presentation = UnityEngine.Object.FindObjectOfType<Il2CppUI.TeamPresentation>();
+                if (presentation != null)
+                {
+                    _latePresentationEnded = true;
+                    presentation.EndPresentation();
+                    ModLog.Info("Match intro: skipped the local presentation for a rejoin into an already-started match.");
+                }
+            }
+
 
             // This PC's team presentation, for the log: looked for in the half minute after its intro started.
             if (!_friendPresentLogged && Gate.Opened && !double.IsNaN(_friendGoAt) && FrameClock.Seconds - _friendGoAt < 30 &&
@@ -326,27 +335,6 @@ internal static class MatchIntro
             // Never leave the intro unstarted: the game's own call goes on.
             Failed("holding the intro", ex);
             return true;
-        }
-    }
-
-    // A client's locally timed VS animation can finish after streamed play resumes.
-    // End only its presentation when the authoritative HUD says the host is past it.
-    private static void FinishPresentation()
-    {
-        if (_presentationEnded || _hostStep != IntroStep.Over || !Il2CppUI.TeamPresentation.IsPlaying)
-        {
-            return;
-        }
-
-        if (_friendPresentation == null)
-        {
-            _friendPresentation = UnityEngine.Object.FindObjectOfType<Il2CppUI.TeamPresentation>();
-        }
-
-        if (_friendPresentation != null)
-        {
-            _presentationEnded = true;
-            _friendPresentation.EndPresentation();
         }
     }
 

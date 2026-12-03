@@ -470,7 +470,7 @@ public sealed class HostSession
                 }
 
                 break;
-            case MessageType.FollowReport or MessageType.ProgressResend or MessageType.ProgressRunRequest when friend is { IsJoined: true }:
+            case MessageType.FollowReport or MessageType.ProgressResend or MessageType.ProgressRunRequest or MessageType.MenuBaselineAck or MessageType.MenuScenePrepared when friend is { IsJoined: true }:
                 if (CampaignMessages?.Invoke(sender, channel, message, nowMicros) != true)
                 {
                     CountMalformed(friend);

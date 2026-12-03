@@ -153,6 +153,8 @@ internal static class ModSettings
     /// <summary>The fixed TCP port used by direct sessions.</summary>
     public const int DirectPort = 27620;
 
+    public static Guid DirectPlayerId => Guid.Parse(Entry<string>(nameof(DirectPlayerId))!.Value);
+
     /// <summary>Saves the two values entered on the direct-connect screen.</summary>
     public static bool TrySetDirectConnection(string host, string name, out string problem)
     {
@@ -269,6 +271,15 @@ internal static class ModSettings
 
         _entries = entries;
         _category = category;
+        var identity = category.GetEntry<string>(nameof(DirectPlayerId));
+        if (!Guid.TryParse(identity.Value, out Guid parsedIdentity) || parsedIdentity == Guid.Empty)
+        {
+            identity.Value = Guid.NewGuid().ToString("D");
+            if (!SettingsFile.Save(category, out string identityProblem))
+            {
+                ModLog.Warn($"Direct player identity could not be saved: {identityProblem}");
+            }
+        }
         _devToolsAtLaunch = Flag(nameof(DevTools), false);
         ModLog.Info($"Settings: read from {(SettingsFile.OnOwnFile ? SettingsFile.Label : SettingsFile.SharedLabel)}.");
     }
@@ -456,6 +467,7 @@ internal static class ModSettings
         category.CreateEntry(nameof(CoopSlot), 1, "Co-op save slot", SettingDescriptions.CoopSlot);
         category.CreateEntry(nameof(DirectHost), "127.0.0.1", "Direct host IP", "The IP used by Join Direct.");
         category.CreateEntry(nameof(DirectName), "Player", "Direct player name", "The name other players see in a direct session.");
+        category.CreateEntry(nameof(DirectPlayerId), "", "Direct player identity", "Permanent random reconnect identity. Clear it on a copied installation to generate a new identity.");
         category.CreateEntry(nameof(ClientMovementPrediction), false, "Experimental skating preview", "Client only: preview ordinary skating on a default-mapped gamepad. Host physics, puck and collisions remain authoritative. Also in Settings > Online; takes effect immediately.");
 
         Developer(category, nameof(DevTools), false, "Developer test keys", SettingDescriptions.DevTools);

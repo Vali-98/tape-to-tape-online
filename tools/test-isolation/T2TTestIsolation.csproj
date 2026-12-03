@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Standalone developer plugin: deliberately outside the online solution/package. -->
+  <PropertyGroup>
+    <TargetFramework>net6.0</TargetFramework>
+    <AssemblyName>T2TTestIsolation</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CA1515;CA1031</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="inspect\**\*.cs" />
+    <Reference Include="MelonLoader" HintPath="$(T2TGameDir)\MelonLoader\net6\MelonLoader.dll" Private="false" />
+    <Reference Include="0Harmony" HintPath="$(T2TGameDir)\MelonLoader\net6\0Harmony.dll" Private="false" />
+    <Reference Include="Il2CppInterop.Runtime" HintPath="$(T2TGameDir)\MelonLoader\net6\Il2CppInterop.Runtime.dll" Private="false" />
+    <Reference Include="Il2CppRewired_Core" HintPath="$(T2TGameDir)\MelonLoader\Il2CppAssemblies\Il2CppRewired_Core.dll" Private="false" />
+    <Reference Include="Il2Cppmscorlib" HintPath="$(T2TGameDir)\MelonLoader\Il2CppAssemblies\Il2Cppmscorlib.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="OptionalInterop" BeforeTargets="CoreCompile">
+    <WriteLinesToFile File="$(IntermediateOutputPath)OptionalInterop.g.cs" Overwrite="true" Lines="[assembly: MelonLoader.MelonOptionalDependencies(&quot;Il2CppRewired_Core&quot;, &quot;Il2Cppmscorlib&quot;)]" />
+    <ItemGroup><Compile Include="$(IntermediateOutputPath)OptionalInterop.g.cs" /></ItemGroup>
+  </Target>
+</Project>

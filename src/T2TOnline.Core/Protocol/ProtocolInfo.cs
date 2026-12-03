@@ -4,7 +4,7 @@ namespace T2TOnline.Core.Protocol;
 public static class ProtocolInfo
 {
     /// <summary>Bumped on any change to a message layout. Peers with different versions can't join each other.</summary>
-    public const byte Version = 9;
+    public const byte Version = 13;
 
     /// <summary>
     /// Largest unreliable message, in bytes. Staying under the path MTU means a message never fragments,

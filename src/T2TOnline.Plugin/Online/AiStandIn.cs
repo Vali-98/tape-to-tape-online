@@ -213,8 +213,11 @@ internal sealed class AiStandIn
         // the stand-in, or a game sequence made it so since (the no-goal talent's end): either way it is again at the
         // hand-back.
         standing.ChangedSelectable |= current.canBeSelected;
-        current.forceAIControlled = true;
-        current.canBeSelected = false;
+        if (!OwnedByGame(current))
+        {
+            current.forceAIControlled = false;
+            current.canBeSelected = true;
+        }
     }
 
     /// <summary>The friend is back: their skater's flags go back unless the game owns them right now (then next frame).</summary>

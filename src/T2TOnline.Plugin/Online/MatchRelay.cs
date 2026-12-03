@@ -900,8 +900,11 @@ internal sealed partial class MatchRelay
     /// match we're playing is announced again, by the hash of the match actually loaded (a newer setup that arrived with
     /// the welcome hasn't been loaded yet).
     /// </summary>
-    public void FriendSessionJoined(int slot) => Guarded("re-announcing the loaded match", () =>
+    private bool _joiningRunningSession;
+
+    public void FriendSessionJoined(int slot, bool joiningRunningSession = false) => Guarded("re-announcing the loaded match", () =>
     {
+        _joiningRunningSession = joiningRunningSession;
         _slot = slot;
         PlayerProxies.YourRewired = slot;
         if (_client == null)
@@ -911,6 +914,7 @@ internal sealed partial class MatchRelay
 
         if (_measureOnly ? _handledSetup > 0 && _handledSetup != _tourFailedSetup : _phase == FriendPhase.Playing && _loadedHash != 0 && _loadedHash == _client.SetupHash)
         {
+            _joiningRunningSession = false;
             _client.SendReady(_client.SetupHash, true);
             _streaming.StreamRestarted();
         }
@@ -964,6 +968,17 @@ internal sealed partial class MatchRelay
         if (backToMenu)
         {
             LeaveHostMatch($"the session with {HostTag()} ended ({reason})");
+            // A failed scene installer can leave the rink scene loaded without a
+            // match token. Normal match quit cannot handle that incomplete scene.
+            if (_phase is FriendPhase.Loading or FriendPhase.Failed &&
+                Campaign.Scenes.WorldMap.SceneName == Campaign.Scenes.WorldMap.MatchScene &&
+                MatchSetup.CurrentMatch(out _).IsNone && !Campaign.Scenes.WorldMap.Loading)
+            {
+                if (!Campaign.Scenes.WorldMap.Load(Campaign.Scenes.WorldMap.TitleScene, out string returnProblem))
+                {
+                    ModLog.Warn($"Online: couldn't leave the incomplete match scene: {returnProblem}");
+                }
+            }
         }
 
         _hostMatch = default;
@@ -1191,6 +1206,8 @@ internal sealed partial class MatchRelay
 
     /// <summary>Host: the match stream's state for one friend, or null (not hosting, or not a friend here).</summary>
     public StreamFriend? StreamTo(ulong steamId) => _host?.Find(steamId);
+    public bool HasActiveHostedMatch => _host?.InMatch == true;
+    public bool HostPauseMenuOpen => _host != null && HostMenuOpen();
 
     /// <summary>Friend: the host's stream as received here, or null.</summary>
     public MatchStreamClient? FromHost => _client;
@@ -1268,7 +1285,8 @@ internal sealed partial class MatchRelay
 
         _loadedHash = 0;
         _leaveWhenLoaded = false;
-        MatchIntro.ArmFriend();
+        MatchIntro.ArmFriend(_joiningRunningSession);
+        _joiningRunningSession = false;
         ModLog.Info($"Online: {HostTag()} started a match ({Describe(_client!.Setup)}; setup {_client.SetupHash:x16}); loading it here.");
         _before = MatchSetup.CurrentMatch(out _);
         if (!MatchSetup.TryLoad(_client.Setup, out string problem))

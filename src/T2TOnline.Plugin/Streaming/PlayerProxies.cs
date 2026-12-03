@@ -8,6 +8,7 @@ using System.Text;
 using HarmonyLib;
 using Il2Cpp;
 using Il2CppInterop.Runtime;
+using Il2CppRogue.Powerups.Controllers.Abilities;
 using Il2CppSkaters;
 using Il2CppTape2Tape.Hockey.UI;
 using T2TOnline.Core.Campaign;
@@ -71,7 +72,9 @@ internal static class PlayerProxies
     private static readonly MarkerWatch<IntPtr, ColorValue> StarWatch = new();
     private static readonly MarkerWatch<IntPtr, FaceIconFix> FaceWatch = new();
     private static readonly Dictionary<IntPtr, int> FaceRetries = new();
+    private static readonly Dictionary<IntPtr, int> FaceController = new();
     private static readonly Dictionary<IntPtr, GameObject> HiddenIcons = new();
+    private static readonly Dictionary<int, AbilityVisual> Abilities = new();
     private static readonly string[][] HostKeys = new string[PlayerMarkers.MaxPlayerId + 1][];
     private static readonly StringBuilder ListText = new();
     private static string _lastList = string.Empty;
@@ -218,13 +221,19 @@ internal static class PlayerProxies
                 continue;
             }
 
-            string[] keys = HostKeys[id] ??= new[] { $"player.{id}.skater", $"player.{id}.color", $"player.{id}.color.off" };
+            string[] keys = HostKeys[id] ??= new[]
+            {
+                $"player.{id}.skater", $"player.{id}.color", $"player.{id}.color.off",
+                $"player.{id}.ability.present", $"player.{id}.ability.cooldown", $"player.{id}.ability.charges",
+                $"player.{id}.ability.usable", $"player.{id}.ability.puck",
+            };
             Skater? skater = player.controlledSkater;
             values[keys[0]] = skater != null ? refOf(skater) : NetValue.Null;
             PlayerStarColor colors = player.playerStarColor;
             allColoured &= colors.arrowColor.a > 0.1f;
             values[keys[1]] = NetValue.FromColor(colors.arrowColor.r, colors.arrowColor.g, colors.arrowColor.b, colors.arrowColor.a);
             values[keys[2]] = NetValue.FromColor(colors.arrowColorUnselected.r, colors.arrowColorUnselected.g, colors.arrowColorUnselected.b, colors.arrowColorUnselected.a);
+            ReadAbility(values, keys, skater);
         }
 
         if (!ListText.Equals(_lastList.AsSpan()))
@@ -238,6 +247,41 @@ internal static class PlayerProxies
             _hostListDue = false;
             LogHostPlayers(manager!, players);
         }
+    }
+
+    /// <summary>Host: gameplay already owns ability state; sample only the values its HUD draws.</summary>
+    private static void ReadAbility(Dictionary<string, NetValue> values, string[] keys, Skater? skater)
+    {
+        bool present = false;
+        float cooldown = 0;
+        int charges = 0;
+        bool usable = false;
+        bool hasPuck = false;
+        try
+        {
+            AbilityControllerBase? ability = skater?.AbilityController;
+            present = ability != null && ability.IsEnabled();
+            if (present)
+            {
+                cooldown = Math.Clamp(ability!.CooldownPercent(), 0f, 1f);
+                charges = Math.Clamp(ability.ChargesLeft(), 0, 99);
+                usable = ability.IsUsable();
+                hasPuck = skater!.HasPuck();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (_readFailures++ < MaxFailureLogs)
+            {
+                ModLog.Warn($"Player markers: couldn't read a host ability display: {ModLog.SafeErrorText(ex)}");
+            }
+        }
+
+        values[keys[3]] = NetValue.FromBool(present);
+        values[keys[4]] = NetValue.FromFloat(cooldown);
+        values[keys[5]] = NetValue.FromInt(charges);
+        values[keys[6]] = NetValue.FromBool(usable);
+        values[keys[7]] = NetValue.FromBool(hasPuck);
     }
 
     /// <summary>Host: a new recorded match; its players are logged again once each has a colour.</summary>
@@ -285,7 +329,7 @@ internal static class PlayerProxies
             return false;
         }
 
-        // "player.<id>.skater", "player.<id>.color", "player.<id>.color.off".
+        // "player.<id>.skater", colours, and the controlled skater's ability display.
         ReadOnlySpan<char> rest = key.AsSpan("player.".Length);
         int dot = rest.IndexOf('.');
         if (dot <= 0 || !int.TryParse(rest[..dot], NumberStyles.None, CultureInfo.InvariantCulture, out int id) || id > PlayerMarkers.MaxPlayerId)
@@ -323,9 +367,35 @@ internal static class PlayerProxies
 
                 proxy.playerStarColor = colors;
                 break;
+            case "ability.present" when value.Kind == NetValueKind.Flag:
+                Ability(id).Present = value.WholeValue != 0;
+                break;
+            case "ability.cooldown" when value.Kind == NetValueKind.Single32 && float.IsFinite((float)value.Number):
+                Ability(id).Cooldown = Math.Clamp((float)value.Number, 0f, 1f);
+                break;
+            case "ability.charges" when value.Kind == NetValueKind.Whole:
+                Ability(id).Charges = Math.Clamp((int)value.WholeValue, 0, 99);
+                break;
+            case "ability.usable" when value.Kind == NetValueKind.Flag:
+                Ability(id).Usable = value.WholeValue != 0;
+                break;
+            case "ability.puck" when value.Kind == NetValueKind.Flag:
+                Ability(id).HasPuck = value.WholeValue != 0;
+                break;
         }
 
         return true;
+    }
+
+    private static AbilityVisual Ability(int id)
+    {
+        if (!Abilities.TryGetValue(id, out AbilityVisual? state))
+        {
+            state = new AbilityVisual();
+            Abilities.Add(id, state);
+        }
+
+        return state;
     }
 
     /// <summary>
@@ -342,6 +412,7 @@ internal static class PlayerProxies
 
         try
         {
+            ApplyAbilityDisplays();
             double now = Time.realtimeSinceStartupAsDouble;
             if (_redrawPending)
             {
@@ -366,6 +437,73 @@ internal static class PlayerProxies
         {
             Failed("redraw or check the markers", ex);
         }
+    }
+
+    /// <summary>Friend: writes the host's display state after each HUD sample, never touching ability gameplay.</summary>
+    private static void ApplyAbilityDisplays()
+    {
+        foreach (PlayerIndicator indicator in Indicators)
+        {
+            Skater? skater = indicator != null ? indicator.skater : null;
+            Player? controller = skater == null ? null : ControllerOf(skater.Pointer);
+            if (controller != null && Abilities.TryGetValue(controller._PlayerId_k__BackingField, out AbilityVisual? state))
+            {
+                ApplyIndicator(indicator!, state);
+            }
+        }
+
+        int own = PlayerOfRewired(YourRewired);
+        if (own < 0 || !Abilities.TryGetValue(own, out AbilityVisual? mine))
+        {
+            return;
+        }
+
+        foreach (ActiveAbilityUI ui in UnityEngine.Object.FindObjectsOfType<ActiveAbilityUI>())
+        {
+            ApplyAbilityUi(ui, mine);
+        }
+    }
+
+    private static void ApplyIndicator(PlayerIndicator indicator, AbilityVisual state)
+    {
+        indicator.hasActive = state.Present;
+        indicator.percentCD = state.Cooldown;
+    }
+
+    private static void ApplyAbilityUi(ActiveAbilityUI ui, AbilityVisual state)
+    {
+        if (ui == null)
+        {
+            return;
+        }
+
+        ui.m_HasPuck = state.HasPuck;
+        ui.m_IsPlayerControlled = true;
+        ui.m_ShownCharges = state.Charges;
+        if (ui.m_CooldownOverlay != null)
+        {
+            ui.m_CooldownOverlay.fillAmount = state.Cooldown;
+        }
+
+        if (ui.m_ChargeCounter != null)
+        {
+            ui.m_ChargeCounter.text = state.Charges.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (ui.m_ChargesContainer != null)
+        {
+            ui.m_ChargesContainer.SetActive(state.Present && state.Charges > 1);
+        }
+
+        if (ui.m_Anim != null)
+        {
+            ui.m_Anim.SetFloat(ActiveAbilityUI.COOLDOWN_PARAM, state.Cooldown);
+            ui.m_Anim.SetBool(ActiveAbilityUI.HAS_PUCK_PARAM, state.HasPuck);
+        }
+
+        Player? proxy = Proxy(PlayerOfRewired(YourRewired));
+        Color colour = proxy?.playerStarColor.arrowColor ?? Color.white;
+        ui.SetUsableVisualEnabled(state.Usable, colour);
     }
 
     private static void SetList(string? list)
@@ -579,6 +717,17 @@ internal static class PlayerProxies
         bool on = iconObject.activeSelf;
         Sprite? sprite = on ? icon.sprite : null;
         bool hasSprite = sprite != null;
+        int controllerId = controller?._PlayerId_k__BackingField ?? -1;
+        // The game updates a face asynchronously when a player gains control. On a
+        // following PC the player is a stream stand-in, so a box can keep a valid
+        // portrait from the previous controller. Ask the game's own target to
+        // refresh once when that ownership changes.
+        if (FaceController.GetValueOrDefault(box.Pointer, int.MinValue) != controllerId)
+        {
+            FaceController[box.Pointer] = controllerId;
+            FaceRetries.Remove(box.Pointer);
+            box.UpdateFaceVisual();
+        }
         if (!_faceReadout)
         {
             _faceReadout = true;
@@ -770,6 +919,8 @@ internal static class PlayerProxies
         StarWatch.Clear();
         FaceWatch.Clear();
         FaceRetries.Clear();
+        FaceController.Clear();
+        Abilities.Clear();
         ShowHiddenIcons();
         _listed = false;
         _redrawPending = false;
@@ -828,6 +979,20 @@ internal static class PlayerProxies
         {
             ModLog.Error("Player markers: couldn't patch PlayersManager.IsSkaterControlled; the players' markers won't show while following a match", ex);
             return false;
+        }
+
+        // Ability HUD replication is optional presentation.  A game update must not
+        // take away the core player-marker proxy if one of these private UI methods
+        // is renamed.
+        try
+        {
+            Patch(typeof(PlayerIndicator), "UpdateCooldown", nameof(PlayerIndicatorCooldownPrefix));
+            Patch(typeof(ActiveAbilityUI), "RefreshCooldownAndCharges", nameof(AbilityCooldownPrefix));
+            Patch(typeof(ActiveAbilityUI), "RefreshUsabilityVisuals", nameof(AbilityUsabilityPrefix));
+        }
+        catch (Exception ex)
+        {
+            ModLog.Warn($"Player markers: couldn't patch ability HUD visuals; client cooldown displays will use the game default: {ModLog.SafeErrorText(ex)}");
         }
 
         try
@@ -925,6 +1090,61 @@ internal static class PlayerProxies
         {
             return true;
         }
+    }
+
+    private static bool PlayerIndicatorCooldownPrefix(PlayerIndicator __instance)
+    {
+        if (!_active || __instance?.skater is not Skater skater || skater == null || ControllerOf(skater.Pointer) is not Player controller ||
+            !Abilities.TryGetValue(controller._PlayerId_k__BackingField, out AbilityVisual? state))
+        {
+            return true;
+        }
+
+        try
+        {
+            ApplyIndicator(__instance, state);
+            return false;
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+    }
+
+    private static bool AbilityCooldownPrefix(ActiveAbilityUI __instance)
+    {
+        if (!TryOwnAbility(out AbilityVisual? state))
+        {
+            return true;
+        }
+
+        try
+        {
+            ApplyAbilityUi(__instance, state!);
+            return false;
+        }
+        catch (Exception)
+        {
+            return true;
+        }
+    }
+
+    private static bool AbilityUsabilityPrefix(ActiveAbilityUI __instance) => AbilityCooldownPrefix(__instance);
+
+    private static bool TryOwnAbility(out AbilityVisual? state)
+    {
+        state = null;
+        int own = PlayerOfRewired(YourRewired);
+        return _active && own >= 0 && Abilities.TryGetValue(own, out state);
+    }
+
+    private sealed class AbilityVisual
+    {
+        public bool Present;
+        public float Cooldown;
+        public int Charges;
+        public bool Usable;
+        public bool HasPuck;
     }
 }
 #endif

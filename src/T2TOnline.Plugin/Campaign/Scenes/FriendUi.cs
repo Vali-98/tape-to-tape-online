@@ -276,6 +276,7 @@ internal static partial class FriendUi
     /// <summary>A click's actions (<c>OnClick</c>) on a following friend's PC.</summary>
     private static bool ForceClickPrefix(AbstractNavigable __instance)
     {
+        if (Menus.SynchronizationCover.HostBlocked) return false;
         if (!Refusing || OwnMenuAllows(__instance))
         {
             return true;
@@ -288,6 +289,7 @@ internal static partial class FriendUi
     /// <summary>A shortcut's event (start, skip, reroll, lineup...) on a following friend's PC.</summary>
     private static bool FireEventPrefix(UIInputShortcutBase __instance)
     {
+        if (Menus.SynchronizationCover.HostBlocked) return false;
         if (!Refusing || OwnMenuAllows(__instance))
         {
             return true;
@@ -300,6 +302,7 @@ internal static partial class FriendUi
     /// <summary>Back input to every back handler (the menus' <c>IBackHandler.HandleBackInput</c>) on a following friend's PC.</summary>
     private static bool BackInputPrefix()
     {
+        if (Menus.SynchronizationCover.HostBlocked) return false;
         if (!Refusing || OwnMenuAllowsBack())
         {
             return true;

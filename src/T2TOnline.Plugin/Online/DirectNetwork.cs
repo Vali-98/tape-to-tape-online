@@ -24,7 +24,8 @@ internal delegate bool DirectMessageHandler(ulong peer, Channel channel, ReadOnl
 /// </summary>
 internal sealed class DirectNetwork : ISessionTransport, IDisposable
 {
-    private const string Magic = "T2TDIR01";
+    private const string Magic = "T2TDIR02";
+    private readonly Dictionary<Guid, ulong> _identities = new();
     private const int MaxFrameBytes = 8 * 1024 * 1024;
     private const int MaxQueuedBytes = 16 * 1024 * 1024;
 
@@ -32,10 +33,17 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
     private readonly ConcurrentQueue<DirectMessage> _received = new();
     private readonly Dictionary<ulong, DirectConnection> _peers = new();
     private readonly Dictionary<ulong, string> _names = new();
+    private readonly HashSet<ulong> _connecting = new();
+    private readonly Dictionary<ulong, long> _generations = new();
+    private long _nextGeneration;
     private readonly CancellationTokenSource _stop = new();
     private TcpListener? _listener;
     private Task? _accepting;
     private ulong _nextPeer = 2;
+    public bool HasHostConnection
+    {
+        get { lock (_gate) { return _peers.ContainsKey(1); } }
+    }
 
     /// <summary>The host is always 1; a client receives its id from the host.</summary>
     public ulong SelfId { get; private set; }
@@ -76,11 +84,13 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
         var client = new TcpClient { NoDelay = true };
         try
         {
-            await client.ConnectAsync(host, port, _stop.Token).ConfigureAwait(false);
+            using var handshake = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            handshake.CancelAfter(TimeSpan.FromSeconds(10));
+            await client.ConnectAsync(host, port, handshake.Token).ConfigureAwait(false);
             NetworkStream stream = client.GetStream();
-            await WriteHandshakeAsync(stream, name, _stop.Token).ConfigureAwait(false);
+            await WriteHandshakeAsync(stream, name, handshake.Token).ConfigureAwait(false);
             byte[] reply = new byte[8];
-            await ReadExactlyAsync(stream, reply, _stop.Token).ConfigureAwait(false);
+            await ReadExactlyAsync(stream, reply, handshake.Token).ConfigureAwait(false);
             ulong self = BinaryPrimitives.ReadUInt64LittleEndian(reply);
             if (self < 2)
             {
@@ -146,7 +156,13 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
                 continue;
             }
 
-            if (!Cut) _ = handler(message.Peer, message.Channel, message.Payload);
+            bool current;
+            lock (_gate)
+            {
+                current = _generations.GetValueOrDefault(message.Peer) == message.Generation && _peers.ContainsKey(message.Peer);
+            }
+
+            if (!Cut && current) _ = handler(message.Peer, message.Channel, message.Payload);
             handled++;
         }
 
@@ -180,25 +196,42 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
 
     private async Task Accept(TcpClient client)
     {
+        ulong reserved = 0;
         try
         {
+            using var handshake = CancellationTokenSource.CreateLinkedTokenSource(_stop.Token);
+            handshake.CancelAfter(TimeSpan.FromSeconds(10));
             NetworkStream stream = client.GetStream();
-            string name = await ReadHandshakeAsync(stream, _stop.Token).ConfigureAwait(false);
+            (string name, Guid identity) = await ReadHandshakeAsync(stream, handshake.Token).ConfigureAwait(false);
             ulong peer;
             lock (_gate)
             {
-                peer = _nextPeer++;
+                if (!_identities.TryGetValue(identity, out peer))
+                {
+                    peer = _nextPeer++;
+                    _identities.Add(identity, peer);
+                }
+                else if (_peers.ContainsKey(peer) || _connecting.Contains(peer))
+                {
+                    throw new InvalidDataException("This player is already connected.");
+                }
                 _names[peer] = name;
+                _connecting.Add(peer);
+                reserved = peer;
             }
 
             byte[] reply = new byte[8];
             BinaryPrimitives.WriteUInt64LittleEndian(reply, peer);
-            await stream.WriteAsync(reply, _stop.Token).ConfigureAwait(false);
+            await stream.WriteAsync(reply, handshake.Token).ConfigureAwait(false);
             Add(new DirectConnection(peer, client, _received, Remove, _stop.Token));
         }
         catch
         {
             client.Dispose();
+        }
+        finally
+        {
+            lock (_gate) { _connecting.Remove(reserved); }
         }
     }
 
@@ -207,16 +240,22 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
         lock (_gate)
         {
             _peers.Add(connection.Peer, connection);
+            connection.Generation = ++_nextGeneration;
+            _generations[connection.Peer] = connection.Generation;
         }
 
         connection.Start();
     }
 
-    private void Remove(ulong peer)
+    private void Remove(DirectConnection connection)
     {
         lock (_gate)
         {
-            _peers.Remove(peer);
+            if (_peers.TryGetValue(connection.Peer, out DirectConnection? current) && ReferenceEquals(current, connection))
+            {
+                _peers.Remove(connection.Peer);
+                if (SelfId != 1) Active = false;
+            }
         }
     }
 
@@ -228,9 +267,10 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
         BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(Magic.Length), (ushort)clean.Length);
         await stream.WriteAsync(header, stop).ConfigureAwait(false);
         await stream.WriteAsync(clean, stop).ConfigureAwait(false);
+        await stream.WriteAsync(Startup.ModSettings.DirectPlayerId.ToByteArray(), stop).ConfigureAwait(false);
     }
 
-    private static async Task<string> ReadHandshakeAsync(NetworkStream stream, CancellationToken stop)
+    private static async Task<(string Name, Guid Identity)> ReadHandshakeAsync(NetworkStream stream, CancellationToken stop)
     {
         byte[] header = new byte[Magic.Length + 2];
         await ReadExactlyAsync(stream, header, stop).ConfigureAwait(false);
@@ -247,7 +287,13 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
 
         byte[] bytes = new byte[length];
         await ReadExactlyAsync(stream, bytes, stop).ConfigureAwait(false);
-        return SafeText.Clean(Encoding.UTF8.GetString(bytes), LobbyBoardMessage.MaxNameBytes);
+        byte[] identity = new byte[16];
+        await ReadExactlyAsync(stream, identity, stop).ConfigureAwait(false);
+        if (new Guid(identity) == Guid.Empty)
+        {
+            throw new InvalidDataException("Missing direct player identity.");
+        }
+        return (SafeText.Clean(Encoding.UTF8.GetString(bytes), LobbyBoardMessage.MaxNameBytes), new Guid(identity));
     }
 
     private static async Task ReadExactlyAsync(NetworkStream stream, Memory<byte> buffer, CancellationToken stop)
@@ -289,7 +335,7 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
         _stop.Dispose();
     }
 
-    private readonly record struct DirectMessage(ulong Peer, Channel Channel, byte[] Payload);
+    private readonly record struct DirectMessage(ulong Peer, long Generation, Channel Channel, byte[] Payload);
 
     private bool _disposed;
 
@@ -299,20 +345,24 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
         private readonly ConcurrentQueue<DirectMessage> _received;
         private readonly ConcurrentQueue<byte[]> _outgoing = new();
         private readonly SemaphoreSlim _ready = new(0);
-        private readonly Action<ulong> _closed;
+        private readonly Action<DirectConnection> _closed;
         private readonly CancellationToken _stop;
+        private readonly CancellationTokenSource _connectionStop;
+        private int _disposed;
         private int _queuedBytes;
 
-        public DirectConnection(ulong peer, TcpClient client, ConcurrentQueue<DirectMessage> received, Action<ulong> closed, CancellationToken stop)
+        public DirectConnection(ulong peer, TcpClient client, ConcurrentQueue<DirectMessage> received, Action<DirectConnection> closed, CancellationToken stop)
         {
             Peer = peer;
             _client = client;
             _received = received;
             _closed = closed;
-            _stop = stop;
+            _connectionStop = CancellationTokenSource.CreateLinkedTokenSource(stop);
+            _stop = _connectionStop.Token;
         }
 
         public ulong Peer { get; }
+        public long Generation { get; set; }
 
         public void Start()
         {
@@ -355,7 +405,7 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
 
                     byte[] payload = new byte[length];
                     await ReadExactlyAsync(stream, payload, _stop).ConfigureAwait(false);
-                    _received.Enqueue(new DirectMessage(Peer, channel, payload));
+                    _received.Enqueue(new DirectMessage(Peer, Generation, channel, payload));
                 }
             }
             catch (Exception ex) when (ex is IOException or SocketException or OperationCanceledException or ObjectDisposedException)
@@ -364,7 +414,7 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
             finally
             {
                 Dispose();
-                _closed(Peer);
+                _closed(this);
             }
         }
 
@@ -391,7 +441,10 @@ internal sealed class DirectNetwork : ISessionTransport, IDisposable
 
         public void Dispose()
         {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+            _connectionStop.Cancel();
             _client.Dispose();
+            _connectionStop.Dispose();
         }
     }
 }

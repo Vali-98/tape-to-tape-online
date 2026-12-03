@@ -556,19 +556,16 @@ internal sealed partial class OnlineSession
             return;
         }
 
-        // In the lobby no device is expected from anyone (a friend's stream starts at BeginPlay): the AI stands in for nobody until a game runs.
-        bool enabled = ModSettings.AiStandIn && _flow.Host is LobbyHostState.GameFlow or LobbyHostState.InGame;
-        foreach ((ulong steamId, RemotePad pad) in _pads)
+        // Session timeout / transport loss owns unassignment. A short heartbeat
+        // gap during loading only neutralizes input, without removing the seat.
+        foreach (RemotePad pad in _pads.Values)
         {
-            RemoteFriend? friend = _host.Find(steamId);
-            bool blind = enabled && _relay.StreamTo(steamId) is { LoadFailure.Length: > 0 };
-            bool away = enabled && (blind || friend is not { IsJoined: true } || !friend.PadConnected || now - friend.Link.LastHeardMicros > PadSilenceMicros);
-            _standIn.Track(pad.Pad.RewiredPlayerId, pad.Tag, away, StandInPlayer(pad, away), now, blind);
+            _standIn.Track(pad.Pad.RewiredPlayerId, pad.Tag, away: false, null, now);
         }
 
         foreach ((RemotePad pad, _) in _parked.Values)
         {
-            _standIn.Track(pad.Pad.RewiredPlayerId, pad.Tag, away: enabled, StandInPlayer(pad, enabled), now);
+            _standIn.Track(pad.Pad.RewiredPlayerId, pad.Tag, away: false, null, now);
         }
 
         _standIn.Sweep();
@@ -965,6 +962,8 @@ internal sealed partial class OnlineSession
                     _linkBrokeAt.Remove(e.SteamId);
                     if (_pads.TryGetValue(e.SteamId, out RemotePad? again))
                     {
+                        UnassignDisconnectedController(again);
+                        again.Participation.Connected();
                         MatchInput(again, e.Hello, tag); // they may have come back with another pad, or the other kind of input
                         again.ResetReport(_clock.Elapsed, _host.Find(e.SteamId)?.Link.BytesIn ?? 0);
                         TellPadDevice(e.SteamId, again.Pad);
@@ -1045,6 +1044,7 @@ internal sealed partial class OnlineSession
                         // the 2 minutes, whatever they said. Removed goes at once, or once the match in play is over.
                         TimeSpan keep = KeepSeatFor(e.Reason);
                         pad.Pad.ApplyNeutral(); // what they hold when they're back counts once let go
+                        UnassignDisconnectedController(pad);
                         LogLinkTotals(pad, "so far");
                         LogMapsSummary(pad, "so far (their player is kept, and its maps checked, while they're away)");
                         if (keep == TimeSpan.Zero && MatchSetup.CurrentMatch(out _).IsNone)
@@ -1105,6 +1105,7 @@ internal sealed partial class OnlineSession
             }
 
             parked.Pad.ResetReport(_clock.Elapsed, 0);
+            parked.Pad.Participation.Connected();
             parked.Pad.RemovalDeferred = false;
             MatchInput(parked.Pad, e.Hello, tag); // they may have come back with another pad, or the other kind of input
             TellPadDevice(e.SteamId, parked.Pad.Pad);
@@ -1213,7 +1214,8 @@ internal sealed partial class OnlineSession
                         _localKeyboard.Detach();
                     }
 
-                    _relay.FriendSessionJoined(_friend.Welcome.Slot);
+                    _relay.FriendSessionJoined(_friend.Welcome.Slot,
+                        _friend.Welcome.Phase == T2TOnline.Core.Protocol.SessionPhase.Playing);
                     if (!_solo)
                     {
                         MomentsWelcomed(_friend.Host, _friend.Welcome.HostingSession);
@@ -1461,6 +1463,20 @@ internal sealed partial class OnlineSession
     {
         foreach (RemotePad pad in _pads.Values)
         {
+            var assignment = UnityEngine.Object.FindObjectOfType<Il2CppTape2Tape.Hockey.UI.ControllerAssignmentMenu>();
+            bool assignmentOpen = assignment != null && assignment.gameObject.activeInHierarchy;
+            bool restored = ParticipantRestored(pad.SteamId);
+            ParticipationState before = pad.Participation.State;
+            pad.Participation.Observe(restored, assignmentOpen, pad.GamePlayer >= 0);
+            if (before != pad.Participation.State)
+            {
+                ModLog.Info($"Participant: {pad.Tag} generation {pad.Participation.Generation}: {before} -> {pad.Participation.State}; game player {pad.GamePlayer}.");
+            }
+            if (!pad.Participation.InputAllowed)
+            {
+                pad.Pad.ApplyNeutral();
+                continue;
+            }
             int gamePlayer = GameJoin.TryRelay(pad.Pad, pad.JoinLabel);
             if (gamePlayer != pad.GamePlayer)
             {
@@ -1606,6 +1622,12 @@ internal sealed partial class OnlineSession
 
     private bool LobbyHolds(RemoteFriend friend, RemotePad pad, bool pressing)
     {
+        if (Campaign.Menus.MenuViews.Instance?.HostWaiting == true) return true;
+        if (!pad.Participation.InputAllowed)
+        {
+            return true;
+        }
+
         if (!LobbySignals.HoldsFriendInput(_flow.Host, friend.SteamId == _self))
         {
             return false;
@@ -1859,6 +1881,22 @@ internal sealed partial class OnlineSession
         ModLog.Info($"Online: {pad.Tag}'s {pad.Pad.Kind.ToLowerInvariant()} is gone.");
     }
 
+    private void UnassignDisconnectedController(RemotePad pad)
+    {
+        pad.Participation.Disconnected();
+        _standIn.Forget(pad.Pad.RewiredPlayerId);
+        RewiredPlayerInputAssigner.SetControlsToActivationMode(pad.Pad.RewiredPlayerId);
+        var player = Il2Cpp.PlayersManager.Instance?.GetPlayerFromRewired(pad.Pad.Player);
+        if (player != null)
+        {
+            int gamePlayer = pad.GamePlayer;
+            Il2Cpp.PlayersManager.Instance!.RemovePlayer(player);
+            if (gamePlayer >= 0) TeamSeats.Gone?.Invoke(gamePlayer, pad.Tag);
+        }
+
+        pad.GamePlayer = -1;
+    }
+
     private void NoteFriendActions()
     {
         foreach (RemotePad pad in _pads.Values)
@@ -1997,6 +2035,7 @@ internal sealed partial class OnlineSession
             SteamId = steamId;
             DisplayName = displayName;
             JoinLabel = $"Online ({Tag})";
+            Participation.Connected();
         }
 
         public VirtualController Pad { get; set; }
@@ -2033,6 +2072,7 @@ internal sealed partial class OnlineSession
         private string _tag = string.Empty;
 
         public int GamePlayer { get; set; } = -1;
+        public ParticipantLifecycle Participation { get; } = new();
 
         public bool RemovalDeferred { get; set; }
 

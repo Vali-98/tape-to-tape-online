@@ -27,20 +27,21 @@ namespace T2TOnline.Plugin.Campaign.Menus;
 /// menu closed, and a friend closes what it shows. A new session (hosting or following) turns them on again.
 /// </para>
 /// </summary>
-internal sealed class MenuViews : ICampaignModule
+internal sealed partial class MenuViews : ICampaignModule
 {
     private const int MaxLoggedMalformed = 5;
     private const int MaxErrors = 5;
     private const double ErrorWindowSeconds = 300;
     private const int MaxErrorLogs = 3;
 
-    private static readonly MessageType[] Types = { MessageType.MenuOpen, MessageType.MenuNav, MessageType.MenuSelect, MessageType.MenuClick, MessageType.MenuAttachment };
+    private static readonly MessageType[] Types = { MessageType.MenuOpen, MessageType.MenuNav, MessageType.MenuSelect, MessageType.MenuClick, MessageType.MenuAttachment, MessageType.MenuBaselineBegin, MessageType.MenuBaselineEnd, MessageType.MenuBaselineRelease };
 
     private readonly List<MenuEvent> _outbox = new();
     private readonly List<HostAttachment> _attachments = new();
     private readonly MenuMirror _mirror = new();
     private readonly BitWriter _scratch = new(1024);
     private readonly NoticeSink _notify;
+    private readonly MatchRelay _matches;
     private readonly Action _hostUpdate;
     private readonly Action _friendUpdate;
     private readonly Action _sweep;
@@ -58,6 +59,7 @@ internal sealed class MenuViews : ICampaignModule
     {
         ArgumentNullException.ThrowIfNull(context);
         _notify = context.Notify;
+        _matches = context.Matches;
         Host = new HostMenus(_outbox.Add, _attachments.Add);
         Friend = new FriendMenus(_mirror, context.Matches, context.Notify);
         _hostUpdate = () =>
@@ -89,10 +91,10 @@ internal sealed class MenuViews : ICampaignModule
     public bool Hosting => _relay?.Hosting == true;
 
     /// <summary>
-    /// True while this PC hosts with at least one friend in, and its campaign is shared (on its co-op slot, D48): a host
-    /// still on its solo run (hosting started mid-run) shares none of its menus.
+    /// True while this PC hosts with at least one follower. Presentation follows the
+    /// session independently of which save slot owns campaign persistence.
     /// </summary>
-    public bool HasFriends => _relay is { Hosting: true } relay && relay.Friends.Count > 0 && RunSync.Instance?.HostOnCoopSlot == true;
+    public bool HasFriends => _relay is { Hosting: true } relay && relay.Friends.Count > 0;
 
     /// <summary>True while this PC follows a host.</summary>
     public bool Following => _relay?.Following == true;
@@ -106,6 +108,7 @@ internal sealed class MenuViews : ICampaignModule
     /// <inheritdoc />
     public void StartHosting(CampaignRelay relay)
     {
+        SynchronizationCover.Prepare();
         _relay = relay;
         NewSession();
         Host.Tally.Clear();
@@ -121,6 +124,7 @@ internal sealed class MenuViews : ICampaignModule
     /// <inheritdoc />
     public void StopHosting(string reason)
     {
+        ResetParity();
         if (_sent > 0)
         {
             ModLog.Info($"Menus: stopped hosting ({reason}); {_sent} menu message(s) sent, {_oversize} too big to send.");
@@ -146,12 +150,14 @@ internal sealed class MenuViews : ICampaignModule
             return;
         }
 
+        BeginBaseline(friend);
         if (!HasFriends)
         {
             // The host's game plays its solo run (D48): its menus aren't shared, and none goes on the board for this friend.
             // They're only told nothing is open (a friend rejoining closes what it still showed).
             MenuEvent none = MenuEvent.Synced(Array.Empty<uint>());
             _ = _relay?.SendTo(friend, none.Type, Channel.Events, w => MenuMessages.Write(w, none));
+            EndBaseline(friend);
             ModLog.Info($"Menus: {LogNames.Tag(friend)} joined while the host plays its solo run; its menus aren't shared.");
             return;
         }
@@ -182,11 +188,13 @@ internal sealed class MenuViews : ICampaignModule
             CountAttachment(attachment, delivered);
             LogAttachment(attachment, delivered ? whoJoined : null, FriendTags());
         }
+        EndBaseline(friend);
     });
 
     /// <inheritdoc />
     public void StartFollowing(CampaignRelay relay)
     {
+        SynchronizationCover.Prepare();
         _relay = relay;
         _malformed = 0;
         _received = 0;
@@ -204,6 +212,7 @@ internal sealed class MenuViews : ICampaignModule
     /// <inheritdoc />
     public void StopFollowing(string reason, bool gameClosing)
     {
+        ResetParity();
         Run("stopping following", () => Friend.Stop(reason, gameClosing));
         _mirror.Clear();
         if (_received > 0)
@@ -225,6 +234,11 @@ internal sealed class MenuViews : ICampaignModule
             return true; // taken and dropped: the views are off until the next session
         }
 
+        if (type is MessageType.MenuBaselineBegin or MessageType.MenuBaselineEnd or MessageType.MenuBaselineRelease)
+        {
+            return ReceiveBaseline(type, ref reader);
+        }
+
         if (type == MessageType.MenuAttachment)
         {
             return ReceiveAttachment(ref reader);
@@ -243,8 +257,7 @@ internal sealed class MenuViews : ICampaignModule
 
         _received++;
         MenuEvent read = menuEvent!;
-        MenuMirrorChange change = _mirror.Apply(read);
-        Run($"showing the host's {read.Kind}", () => Friend.Apply(change, read));
+        StageOrApply(read, null);
         return true;
     }
 
@@ -259,11 +272,15 @@ internal sealed class MenuViews : ICampaignModule
         if (Hosting)
         {
             Run("reading the host's menus", _hostUpdate);
+            RetryBaselines();
+            Run("waiting for presentation parity", UpdateHostParity);
         }
 
         if (Following)
         {
+            ApplyBaseline();
             Run("showing the host's menus", _friendUpdate);
+            Run("covering presentation restoration", UpdateFriendCover);
         }
     }
 
@@ -290,6 +307,7 @@ internal sealed class MenuViews : ICampaignModule
             return;
         }
 
+        ResetParity();
         _off = true;
         ModLog.Error($"Menus: {why}; the menu views are off until the next online session (the game itself is unaffected). " +
             "Friends see no more host menus until then (a new online game turns them on again).");
@@ -368,7 +386,7 @@ internal sealed class MenuViews : ICampaignModule
 
         _received++;
         MenuAttachment read = attachment!;
-        Run($"taking the host's {read}", () => Friend.Attached(read));
+        StageOrApply(null, read);
         return true;
     }
 
@@ -465,6 +483,7 @@ internal sealed class MenuViews : ICampaignModule
     /// <summary>A new online session: failures counted in the last one don't carry over, and views switched off by them are on again.</summary>
     private void NewSession()
     {
+        ResetBaselines();
         _errors = 0;
         _errorsSince = double.NegativeInfinity;
         if (_off)

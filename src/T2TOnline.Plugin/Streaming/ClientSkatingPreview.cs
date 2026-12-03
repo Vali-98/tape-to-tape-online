@@ -37,6 +37,7 @@ internal static class ClientSkatingPreview
     private static Vector3 _offset;
     private static float _speed;
     private static float _acceleration;
+    private static readonly Il2CppSystem.Collections.Generic.List<Material> MaterialScratch = new();
     private static double _nextStats;
     private static long _shownFrames;
 
@@ -111,6 +112,10 @@ internal static class ClientSkatingPreview
             }
 
             Forward skater = _skater!;
+            if (skater._meshRenderer != null && (_source == null || _source.Pointer != skater._meshRenderer.Pointer))
+            {
+                Select(skater);
+            }
             if (_camera == null)
             {
                 _camera = Camera.main;
@@ -168,10 +173,20 @@ internal static class ClientSkatingPreview
             _copy.transform.SetPositionAndRotation(source.position + _offset, source.rotation);
             _copy.transform.localScale = source.lossyScale;
             _mesh.sharedMesh = _sourceMesh.sharedMesh;
+            // Mesh/atlas materials and indexed overrides must describe the same
+            // source frame. Skin hashes do not track material-instance changes.
+            MaterialScratch.Clear();
+            _source.GetSharedMaterials(MaterialScratch);
+            _renderer.SetSharedMaterials(MaterialScratch);
             if (_properties != null)
             {
                 _source.GetPropertyBlock(_properties);
                 _renderer.SetPropertyBlock(_properties);
+                for (int material = 0; material < MaterialScratch.Count; material++)
+                {
+                    _source.GetPropertyBlock(_properties, material);
+                    _renderer.SetPropertyBlock(_properties, material);
+                }
             }
             _renderer.sortingOrder = _source.sortingOrder;
             _renderer.sortingLayerID = _source.sortingLayerID;

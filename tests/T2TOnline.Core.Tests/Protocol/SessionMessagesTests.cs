@@ -61,9 +61,9 @@ public class SessionMessagesTests
     [Fact]
     public void Other_layouts_are_pinned_so_a_change_needs_a_version_bump()
     {
-        // These bytes are protocol 9 (unchanged since protocol 4). A failure here means a layout changed: bump
+        // These bytes are protocol 13 (unchanged since protocol 4). A failure here means a layout changed: bump
         // ProtocolInfo.Version, then update them.
-        Assert.Equal(9, ProtocolInfo.Version);
+        Assert.Equal(13, ProtocolInfo.Version);
 
         var writer = new BitWriter();
         new MessageHeader(MessageType.PadInput, 300, 0x0A0B0C0D, 0x01020304).Write(writer);

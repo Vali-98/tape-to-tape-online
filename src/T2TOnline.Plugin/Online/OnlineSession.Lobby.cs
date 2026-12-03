@@ -1032,8 +1032,11 @@ internal sealed partial class OnlineSession
             }
 
             int rewired = pad.Pad.RewiredPlayerId;
+            if (pad.Participation.Generation > 1) continue;
             if (Il2CppControllerConnection.RewiredPlayerInputAssigner.GetPlayerId(rewired) >= 0)
             {
+                pad.GamePlayer = Il2CppControllerConnection.RewiredPlayerInputAssigner.GetPlayerId(rewired);
+                pad.Participation.LobbyAssigned();
                 continue;
             }
 
@@ -1045,6 +1048,8 @@ internal sealed partial class OnlineSession
             }
             else
             {
+                pad.GamePlayer = player;
+                pad.Participation.LobbyAssigned();
                 ModLog.Info($"Lobby: {pad.Tag} is game player {player} (seat order, at Start).");
             }
         }

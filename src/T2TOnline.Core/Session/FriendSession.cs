@@ -378,7 +378,7 @@ public sealed class FriendSession
                 break;
             case MessageType.HostView or MessageType.RunCheckpoint or MessageType.MenuOpen or MessageType.MenuNav or
                 MessageType.MenuSelect or MessageType.MenuClick or MessageType.MenuAttachment or MessageType.Notification or MessageType.ProgressEvent or
-                MessageType.ProgressStatus or MessageType.ProgressRunCopy when State == FriendSessionState.Joined:
+                MessageType.ProgressStatus or MessageType.ProgressRunCopy or MessageType.MenuBaselineBegin or MessageType.MenuBaselineEnd or MessageType.MenuBaselineRelease when State == FriendSessionState.Joined:
                 if (CampaignMessages?.Invoke(sender, channel, message, nowMicros) != true)
                 {
                     Link.Malformed++;

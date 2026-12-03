@@ -10,6 +10,9 @@
 # Housekeeping (always on): no crash reports or analytics from a modded game.
 # The first three are Unity start-up callbacks, blocked through the IL2CPP runtime before Unity runs them
 # (Startup/EarlyHousekeeping.cs); the rest are Harmony patches and checks once MelonLoader is up.
+Michsky.LSS.LoadingScreen::RequestHideLoadingScreen
+Michsky.LSS.LoadingScreen::Update
+Michsky.LSS.LoadingScreen::Awake
 Sentry.Unity.SentryInitialization::Init
 Sentry.Unity.Native.SentryNative::ReinstallBackend
 Ua2CoreInitializeCallback::Register

@@ -781,6 +781,11 @@ internal sealed partial class OnlineSession
                 NotifyText(NoticeId.FriendInOwnMenu, $"{display} {inSettings}", $"{tag} {inSettings}");
                 break;
             default:
+                if (remote != null)
+                {
+                    UnassignDisconnectedController(remote);
+                    remote.Participation.Connected();
+                }
                 ModLog.Warn($"Online: {tag} unplugged their pad; their {kind} is neutral until it's back.");
                 break;
         }

@@ -27,7 +27,7 @@ namespace T2TOnline.Core.Tests.Protocol;
 public class WireLayoutTests
 {
     /// <summary>The protocol version these bytes are.</summary>
-    private const byte PinnedVersion = 9;
+    private const byte PinnedVersion = 13;
 
     private static readonly Guid SoundGuid = new("00112233-4455-6677-8899-aabbccddeeff");
 
@@ -457,7 +457,7 @@ public class WireLayoutTests
             "KeyboardMouseInput=19,InputRemaps=20,OwnerState=21,PromptNames=22,Snapshot=32,Keyframe=33,HudState=34,GameEvent=35,SoundCall=36,SoundLoop=37," +
             "Spawn=38,Despawn=39,AuthorityToHost=40,AuthorityToOwner=41,ActionClaim=42,PickupClaim=43,ClaimResult=44,ObjectTable=45," +
             "EventTable=46,SnapshotAck=47,StreamReport=48,Rumble=49,MatchSetup=64,MatchReady=65,MatchEnd=66,CustomContent=67,MenuOpen=80,MenuNav=81,MenuSelect=82," +
-            "MenuClick=83,HostView=84,RunCheckpoint=85,FollowReport=86,MenuAttachment=87,Notification=88,AchievementUnlocked=112,ProgressEvent=113,ProgressResend=114," +
+            "MenuClick=83,HostView=84,RunCheckpoint=85,FollowReport=86,MenuAttachment=87,Notification=88,MenuBaselineBegin=89,MenuBaselineEnd=90,MenuBaselineAck=91,MenuBaselineRelease=92,MenuScenePrepared=93,AchievementUnlocked=112,ProgressEvent=113,ProgressResend=114," +
             "ProgressStatus=115,ProgressRunRequest=116,ProgressRunCopy=117", Values<MessageType>());
         Assert.Equal("Realtime=0,Events=1,Bulk=2", Values<Channel>());
         Assert.Equal("Magnet=0,GravityWell=1,Magneto=2,MagnetRebound=3,MagnetSafeBounce=4,RetroRocket=5,ExplodingPuck=6,FusRoDahCharge=7", Values<LoopKind>());

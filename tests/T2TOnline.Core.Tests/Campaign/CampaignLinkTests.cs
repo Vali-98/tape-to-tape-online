@@ -11,6 +11,47 @@ namespace T2TOnline.Core.Tests.Campaign;
 
 public class CampaignLinkTests
 {
+    [Theory]
+    [InlineData(MessageType.MenuBaselineBegin)]
+    [InlineData(MessageType.MenuBaselineEnd)]
+    [InlineData(MessageType.MenuBaselineRelease)]
+    public void Restoration_messages_cross_both_session_and_campaign_layers(MessageType messageType)
+    {
+        var h = new Harness(new FakeNetwork { LatencyMicros = 10 * Ms }, FriendA);
+        h.JoinAll();
+        bool received = false;
+        bool acknowledged = false;
+        h.Clients[FriendA].OtherMessages = (MessageType type, ref BitReader reader) =>
+        {
+            received = type == messageType && reader.ReadUInt32() == 42;
+            return received && h.Clients[FriendA].SendToHost(MessageType.MenuBaselineAck, Channel.Events, w => w.WriteUInt32(42));
+        };
+        h.Campaign.FriendMessages = (ulong peer, MessageType type, ref BitReader reader) =>
+        {
+            acknowledged = peer == FriendA && type == MessageType.MenuBaselineAck && reader.ReadUInt32() == 42;
+            return acknowledged;
+        };
+        Assert.True(h.Campaign.SendTo(FriendA, messageType, Channel.Events, w => w.WriteUInt32(42)));
+        h.Run(100 * Ms);
+        Assert.True(received);
+        Assert.True(acknowledged);
+    }
+
+    [Fact]
+    public void Scene_preparation_crosses_both_host_routing_layers()
+    {
+        var h = new Harness(new FakeNetwork { LatencyMicros = 10 * Ms }, FriendA);
+        h.JoinAll();
+        bool received = false;
+        h.Campaign.FriendMessages = (ulong peer, MessageType type, ref BitReader reader) =>
+        {
+            received = peer == FriendA && type == MessageType.MenuScenePrepared && reader.ReadUInt32() == 71;
+            return received;
+        };
+        Assert.True(h.Clients[FriendA].SendToHost(MessageType.MenuScenePrepared, Channel.Events, w => w.WriteUInt32(71)));
+        h.Run(100 * Ms);
+        Assert.True(received);
+    }
     private const ulong HostId = 100;
     private const ulong FriendA = 200;
     private const ulong FriendB = 300;
