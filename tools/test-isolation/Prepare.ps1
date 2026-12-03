@@ -1,5 +1,5 @@
 param(
-    [string]$SourceGame
+    [string]$SourceGame = $env:GAME_DIR
 )
 $ErrorActionPreference = 'Stop'
 $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -8,10 +8,27 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 # T2T_GAME_DIR environment variable, or an explicit invocation argument.
 $source = (Resolve-T2TGameDir -GameDir $SourceGame -RepoRoot $repo).Path
 $build = Join-Path $PSScriptRoot 'bin\Release\net6.0\T2TTestIsolation.dll'
-if (!(Test-Path -LiteralPath $build)) { throw 'Build T2TTestIsolation.csproj first.' }
 if (!(Test-Path -LiteralPath (Join-Path $source 'MelonLoader\Il2CppAssemblies\UnityEngine.CoreModule.dll'))) {
     throw 'Source is missing generated MelonLoader interop assemblies.'
 }
+foreach ($role in @('Host','Client')) {
+    $target = [IO.Path]::GetFullPath((Join-Path $repo ('game\' + $role)))
+    if ($target -eq $source -or $target.StartsWith($source.TrimEnd('\') + '\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'The source game cannot contain or be one of the test-copy destinations.'
+    }
+    if ((Test-Path -LiteralPath $target) -and !(Test-Path -LiteralPath (Join-Path $target 'test-instance.marker'))) {
+        throw ('Refusing to overwrite an unmarked directory: ' + $target)
+    }
+}
+$testRoot = Join-Path $repo 'game'
+if (Get-Process -Name 'Tape to Tape' -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ($testRoot + '\*') }) {
+    throw 'Close the isolated test games before preparing their files.'
+}
+& dotnet build (Join-Path $PSScriptRoot 'T2TTestIsolation.csproj') -c Release -m:1 "-p:T2TGameDir=$source"
+if ($LASTEXITCODE -ne 0) { throw 'Test-isolation build failed.' }
+& dotnet build (Join-Path $repo 'src\T2TOnline.Plugin\T2TOnline.Plugin.csproj') -c Release -m:1 "-p:T2TGameDir=$source"
+if ($LASTEXITCODE -ne 0) { throw 'Online mod build failed.' }
+$onlineBuild = Join-Path $repo 'src\T2TOnline.Plugin\bin\Release\net6.0'
 foreach ($role in @('Host', 'Client')) {
     $target = [IO.Path]::GetFullPath((Join-Path $repo ('game\' + $role)))
     if (!(Test-Path -LiteralPath $target)) {
@@ -26,6 +43,16 @@ foreach ($role in @('Host', 'Client')) {
         New-Item -ItemType Directory -Force -Path (Join-Path $target $folder) | Out-Null
     }
     Copy-Item -LiteralPath $build -Destination (Join-Path $target 'Plugins\T2TTestIsolation.dll') -Force
+    foreach ($name in @('T2TOnline.dll','T2TOnline.pdb','T2TOnline.Core.dll','T2TOnline.Core.pdb')) {
+        $part = if ($name.StartsWith('T2TOnline.Core')) { 'UserLibs' } else { 'Plugins' }
+        $folder = Join-Path $target ('Mods\T2TOnline\' + $part)
+        New-Item -ItemType Directory -Force -Path $folder | Out-Null
+        Copy-Item -LiteralPath (Join-Path $onlineBuild $name) -Destination (Join-Path $folder $name) -Force
+    }
+    $manifestPath = Join-Path $target 'Mods\T2TOnline\manifest.json'
+    if (!(Test-Path -LiteralPath $manifestPath)) {
+        [IO.File]::WriteAllText($manifestPath,'{"name":"T2T Online","description":"Direct multiplayer"}',(New-Object Text.UTF8Encoding($false)))
+    }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-instance.marker') -Destination $target -Force
     if ($role -eq 'Host') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'keyboard-only.marker') -Destination $target -Force
