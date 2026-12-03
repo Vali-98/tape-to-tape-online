@@ -31,10 +31,13 @@ Install the .NET SDK pinned in `global.json`, GNU Make and PowerShell. Set `T2T_
 
 ```powershell
 make release                                      # Build dist/T2TOnline-0.1.0.zip
+make release-github patch                         # Bump, build, commit, push branch + tag (also minor/major)
 make install GAME_DIR="path/to/Tape to Tape"       # Build and install the online mod
 make prepare-game GAME_DIR="path/to/Tape to Tape"  # Copy isolated games into game/Host and game/Client
 dotnet test tests/T2TOnline.Core.Tests -c Release -f net6.0
 ```
+
+Commit your work before `release-github`. It pushes to `origin`; upload the ZIP from `dist/` to a GitHub release manually.
 
 The isolated copies use one separate `T2TTestIsolation.dll` for saves and input routing. It is excluded from release ZIPs. Game copies, build output and local configuration are Git-ignored. `make help` lists commands.
 
