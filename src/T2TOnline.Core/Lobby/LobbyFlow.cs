@@ -552,14 +552,14 @@ public sealed class LobbyFlow
                 break;
             case LobbyEvent.LobbyCreated when Host == LobbyHostState.Creating:
                 _gameSinceBackup = false; // hosting itself takes a backup
-                SetHost(LobbyHostState.Open, now, "Steam made the lobby");
+                SetHost(LobbyHostState.Open, now, "direct lobby opened");
                 _effects.Add(LobbyEffect.StartHosting);
                 _effects.Add(LobbyEffect.ClearNewRunFlag);
                 ShowLobby();
                 _effects.Add(LobbyEffect.PublishBoard);
                 break;
             case LobbyEvent.LobbyFailed when Host == LobbyHostState.Creating:
-                SetHost(LobbyHostState.Idle, now, "Steam made no lobby");
+                SetHost(LobbyHostState.Idle, now, "direct lobby creation failed");
                 _effects.Add(LobbyEffect.ShowFailure);
                 Reset();
                 break;
@@ -835,7 +835,7 @@ public sealed class LobbyFlow
                 _effects.Add(LobbyEffect.JoinLobby);
                 break;
             case LobbyEvent.LobbyEntered when Friend == LobbyFriendState.JoiningLobby:
-                SetFriend(LobbyFriendState.Greeting, now, "in the Steam lobby");
+                SetFriend(LobbyFriendState.Greeting, now, "connected to the host");
                 _effects.Add(LobbyEffect.SayHello);
                 break;
             case LobbyEvent.LobbyFailed when Friend == LobbyFriendState.JoiningLobby:

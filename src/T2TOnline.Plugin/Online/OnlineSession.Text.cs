@@ -45,12 +45,12 @@ internal sealed partial class OnlineSession
         RejectReason.ProtocolMismatch => toFriend ? "you have another T2T Online version (both need the same one)" : "they have another T2T Online version",
         RejectReason.GameBuildMismatch => toFriend ? "you're on another game update (both need the same one)" : "they're on another game update",
         RejectReason.SessionFull => toFriend ? "their game is full" : "your game is full",
-        RejectReason.NotInLobby => toFriend ? "you aren't in their Steam lobby" : "they aren't in your Steam lobby",
+        RejectReason.NotInLobby => toFriend ? "your connection isn't in their session" : "their connection isn't in your session",
         RejectReason.NoControllerSlot => toFriend ? "their game couldn't make a controller for you" : "no controller could be made for them (see the log)",
         RejectReason.UnsupportedInput => toFriend ? "their game doesn't know your kind of controller (another T2T Online version?)" : "their game sent a kind of controller this version doesn't know",
         RejectReason.HostUnavailable => toFriend ? "online play is off on their game" : "online play is off here",
-        RejectReason.NotAFriend => toFriend ? "you aren't on their Steam friends list" : "they aren't on your Steam friends list",
-        RejectReason.FriendshipUnconfirmed => toFriend ? "their Steam couldn't check their friends list (they need to restart Steam and the game)" : "Steam couldn't check your friends list (restart Steam and the game)",
+        RejectReason.NotAFriend => "the session rejected this connection",
+        RejectReason.FriendshipUnconfirmed => "session admission couldn't be confirmed",
         _ => "no reason given",
     };
 
@@ -446,7 +446,7 @@ internal sealed partial class OnlineSession
 
             if (!_solo && false)
             {
-                lines.Add("   reconnecting to Steam (you're out of the lobby; the game carries on)");
+                lines.Add("   reconnecting to the host (the game carries on)");
             }
         }
 

@@ -1,6 +1,6 @@
 # Third-party notices
 
-T2T Online's own code is under the MIT License (see `LICENSE`). The release zip holds only the mod's three assemblies,
+T2T Online's own code is under the MIT License (see `LICENSE`). The release zip holds only the mod's two assemblies,
 their debug symbols and its documents, and no third-party binaries. One part of its code follows another project's
 rules (see "Code written after MelonLoader's"). It runs on the components below, which keep their own licenses.
 
@@ -75,7 +75,5 @@ versions, in each test project's `packages.lock.json`.
 ## The game and its platform
 
 Tape to Tape is a game by Excellent Rectangle. T2T Online is an unofficial mod: it is not affiliated with, sponsored by
-or endorsed by Excellent Rectangle, Lava Gang or Valve. It calls the Steamworks library that ships with the game and
-redistributes nothing of the game or of Steam: `T2TOnline.Steam` declares the functions, structures and constants of the
-Steamworks API it calls, by their names and layouts, and holds no code from the Steamworks SDK. Tape to Tape, Steam and
-other names belong to their owners.
+or endorsed by Excellent Rectangle, Lava Gang or Valve. This direct-connection fork does not include Steamworks
+bindings or redistribute game or platform binaries. Tape to Tape and other names belong to their owners.

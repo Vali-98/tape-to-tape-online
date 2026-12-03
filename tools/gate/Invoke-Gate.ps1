@@ -6,7 +6,7 @@
     Runs each step on its own, whatever the others found, so one run lists every problem; each step's own exit code
     decides it (never a pipe's). The steps:
       clean tree           git status: everything committed (with -Release a dirty tree fails; without, it's a note)
-      plugin build         dotnet build of the plugin (and Core and Steam) in Release, from scratch, warnings as errors,
+      plugin build         dotnet build of the plugin and Core in Release, from scratch, warnings as errors,
                            against the game's interop assemblies
       Core tests           dotnet test tests\T2TOnline.Core.Tests -c Release
       hookcheck            tools\checks\hookcheck.py on all four hook lists, against the decompiled listing

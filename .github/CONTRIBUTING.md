@@ -5,7 +5,7 @@ Thanks for helping out. Bug reports, translation fixes and ideas are all welcome
 ## Reporting a bug
 
 Open an issue and choose **Bug report**. For a question about installing or playing, ask in
-[Discussions](https://github.com/Zhaeroth/tape-to-tape-online/discussions) instead. The reports that get fixed fastest
+[Discussions](https://github.com/Vali-98/tape-to-tape-online/discussions) instead. The reports that get fixed fastest
 include:
 
 - the problem report zip: press Insert when it happens (the game says "Moment 1 marked for a bug report."), then in the
@@ -33,12 +33,11 @@ Check the [roadmap](../README.md#roadmap) first, then open an issue and choose *
 
 ## Changing the code
 
-[docs/DEVELOPMENT.md](../docs/DEVELOPMENT.md) covers the architecture, building, testing and the rules for changing the
-code. Read its "Rules for changing the code" before your first change. In short:
+[README.md](../README.md#dev-instructions) covers building, packaging and testing.
 
 - The plugin builds only against a local Tape to Tape install with MelonLoader 0.7.3, because it compiles against the
   interop assemblies MelonLoader generates from the game. The Core tests need neither, and they run on every
-  pull request. The .NET SDK is pinned to 8.0.427 in `global.json` (CI installs exactly that), and NuGet packages have
+  pull request. Use the .NET SDK pinned in `global.json`, and NuGet packages have
   lock files (`packages.lock.json`) that CI restores in locked mode: a change to a package reference includes its lock
   file.
 - Nothing the mod writes to a log, a problem report or its own notes may hold a Steam name or ID, lobby ID, IP address,

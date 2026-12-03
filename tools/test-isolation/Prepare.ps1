@@ -50,9 +50,9 @@ foreach ($role in @('Host', 'Client')) {
         Copy-Item -LiteralPath (Join-Path $onlineBuild $name) -Destination (Join-Path $folder $name) -Force
     }
     $manifestPath = Join-Path $target 'Mods\T2TOnline\manifest.json'
-    if (!(Test-Path -LiteralPath $manifestPath)) {
-        [IO.File]::WriteAllText($manifestPath,'{"name":"T2T Online","description":"Direct multiplayer"}',(New-Object Text.UTF8Encoding($false)))
-    }
+    $version = ((Get-Item -LiteralPath (Join-Path $onlineBuild 'T2TOnline.dll')).VersionInfo.ProductVersion -split '\+')[0]
+    $manifest = [ordered]@{ name = 'T2T Online'; version_number = $version; description = 'Direct multiplayer' }
+    [IO.File]::WriteAllText($manifestPath,($manifest | ConvertTo-Json),(New-Object Text.UTF8Encoding($false)))
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'test-instance.marker') -Destination $target -Force
     if ($role -eq 'Host') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'keyboard-only.marker') -Destination $target -Force

@@ -17,7 +17,7 @@ if ($version -notmatch '^\d+\.\d+\.\d+(?:-[a-zA-Z0-9.-]+)?$') { throw 'Invalid r
 $work = Join-Path $repo ('artifacts\local-release-' + [Guid]::NewGuid().ToString('N'))
 $build = Join-Path $work 'build'
 $stage = Join-Path $work 'stage'
-$mod = Join-Path $stage 'Mods\T2TOnline'
+$mod = Join-Path $stage 'T2TOnline'
 New-Item -ItemType Directory -Force -Path $build,(Join-Path $mod 'Plugins'),(Join-Path $mod 'UserLibs') | Out-Null
 & dotnet build (Join-Path $repo 'src\T2TOnline.Plugin\T2TOnline.Plugin.csproj') -c Release -m:1 --no-incremental "-p:T2TGameDir=$game" -o $build
 if ($LASTEXITCODE -ne 0) { throw 'Release build failed; no ZIP published.' }
@@ -55,7 +55,7 @@ $temporaryZip = Join-Path $work 'release.zip'
 [IO.Compression.ZipFile]::CreateFromDirectory($stage,$temporaryZip,[IO.Compression.CompressionLevel]::Optimal,$false)
 $archive = [IO.Compression.ZipFile]::OpenRead($temporaryZip)
 try {
-    $expected = @('Plugins/T2TOnline.dll','Plugins/T2TOnline.pdb','UserLibs/T2TOnline.Core.dll','UserLibs/T2TOnline.Core.pdb','manifest.json','LICENSE.txt','THIRD-PARTY-NOTICES.txt','README.txt') | ForEach-Object { 'Mods/T2TOnline/' + $_ }
+    $expected = @('Plugins/T2TOnline.dll','Plugins/T2TOnline.pdb','UserLibs/T2TOnline.Core.dll','UserLibs/T2TOnline.Core.pdb','manifest.json','LICENSE.txt','THIRD-PARTY-NOTICES.txt','README.txt') | ForEach-Object { 'T2TOnline/' + $_ }
     $actual = @($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') })
     if (Compare-Object ($expected | Sort-Object) ($actual | Sort-Object)) { throw 'Unexpected ZIP contents; no ZIP published.' }
 } finally { $archive.Dispose() }

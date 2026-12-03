@@ -7,7 +7,7 @@ namespace T2TOnline.Core;
 /// </summary>
 public static class ProjectLinks
 {
-    private const string RepositoryAddress = "https://github.com/Zhaeroth/tape-to-tape-online";
+    private const string RepositoryAddress = "https://github.com/Vali-98/tape-to-tape-online";
 
     /// <summary>The project's page on GitHub, with no trailing slash.</summary>
     public static string Repository => RepositoryAddress;
@@ -26,8 +26,8 @@ public static class ProjectLinks
     /// Plain letters, digits and <c>.</c>, <c>/</c>, <c>-</c>: <c>tools/checks/lobbywords_check.py</c> proves every one is drawn by the game's fonts in
     /// all 15 languages.
     /// </summary>
-    public static string IssuesShort => "github.com/Zhaeroth/tape-to-tape-online/issues";
+    public static string IssuesShort => "github.com/Vali-98/tape-to-tape-online/issues";
 
     /// <summary><see cref="Releases"/> as a player reads it on a screen (see <see cref="IssuesShort"/>).</summary>
-    public static string ReleasesShort => "github.com/Zhaeroth/tape-to-tape-online/releases";
+    public static string ReleasesShort => "github.com/Vali-98/tape-to-tape-online/releases";
 }

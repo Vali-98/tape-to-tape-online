@@ -14,8 +14,8 @@
     <Company>T2T Online</Company>
     <Product>T2T Online</Product>
     <Copyright>Copyright (c) 2026 Zhaeroth</Copyright>
-    <VersionPrefix>0.12.2</VersionPrefix>
-    <VersionSuffix>beta</VersionSuffix>
+    <VersionPrefix>0.1.0</VersionPrefix>
+    <VersionSuffix></VersionSuffix>
     <!-- The game runs MelonLoader's .NET 6 runtime, so everything that loads into it targets net6.0. -->
     <T2TModTargetFramework>net6.0</T2TModTargetFramework>
     <!-- Never fetch targeting packs for frameworks we don't build. -->

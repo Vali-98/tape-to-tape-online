@@ -41,4 +41,4 @@ body:
     attributes:
       label: T2T Online version
       description: In the name of the zip you installed.
-      placeholder: for example 0.12.2 Beta
+      placeholder: for example 0.1.0

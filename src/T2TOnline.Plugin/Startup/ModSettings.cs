@@ -91,13 +91,13 @@ internal static class ModSettings
     /// <summary>M2 test: share of snapshots the simulated link loses.</summary>
     public static int PlaybackLinkLossPercent => Number(nameof(PlaybackLinkLossPercent), 0);
 
-    /// <summary>Test: milliseconds Steam adds to everything this PC sends online (0 = off). Both ways on the one-PC test.</summary>
+    /// <summary>Developer link simulation: added latency in milliseconds (0 = off).</summary>
     public static int SimulatedLagMs => Number(nameof(SimulatedLagMs), 0);
 
     /// <summary>Test: mean extra milliseconds of random delay on what this PC sends (0 = off).</summary>
     public static int SimulatedJitterMs => Number(nameof(SimulatedJitterMs), 0);
 
-    /// <summary>Test: percent of the packets this PC sends that Steam drops (0 = off).</summary>
+    /// <summary>Developer link simulation: packet loss percentage (0 = off).</summary>
     public static int SimulatedLossPercent => Number(nameof(SimulatedLossPercent), 0);
 
     /// <summary>Online: achievements earned together in a session unlock for everyone (host sends, friends unlock).</summary>
@@ -130,10 +130,8 @@ internal static class ModSettings
     public static bool NativeLobby => PlayersBuild.NativeLobbyOn(DevTools, Flag(nameof(NativeLobby), true));
 
     /// <summary>
-    /// Online: let Steam connect this PC straight to the other players when it can (D133). Off (the default), every
-    /// connection goes through Steam's relays and no player learns another's IP address; on, the players you connect to
-    /// can see yours. Read at start-up. Read from its entry alone: a check tour can't change it, even in memory
-    /// (<see cref="TourSettingHold"/>).
+    /// Compatibility value for retired relay-consent developer checks. The
+    /// direct transport is always used; this is not a connection-mode setting.
     /// </summary>
     public static bool AllowDirectConnections => false; // The retired Steam relay preference is never active.
 
@@ -479,9 +477,9 @@ internal static class ModSettings
         Developer(category, nameof(PlaybackLinkDelayMs), 0, "F4 playback: link delay (ms)", "M2 test: one-way delay of the simulated network F4 playback runs snapshots through, 0 to 500.");
         Developer(category, nameof(PlaybackLinkJitterMs), 0, "F4 playback: link jitter (ms)", "M2 test: extra random delay per snapshot, 0 to this, 0 to 200.");
         Developer(category, nameof(PlaybackLinkLossPercent), 0, "F4 playback: link loss (%)", "M2 test: share of snapshots lost on the simulated link, 0 to 50.");
-        Developer(category, nameof(SimulatedLagMs), 0, "Online test: simulated lag (ms)", "Steam adds this to everything this PC sends online, 0 to 300. Leave at 0 to play normally.");
+        Developer(category, nameof(SimulatedLagMs), 0, "Online test: simulated lag (ms)", "Developer link simulation: added latency, 0 to 300 ms. Leave at 0 to play normally.");
         Developer(category, nameof(SimulatedJitterMs), 0, "Online test: simulated jitter (ms)", "Mean extra random delay on what this PC sends, 0 to 100. Leave at 0 to play normally.");
-        Developer(category, nameof(SimulatedLossPercent), 0, "Online test: simulated loss (%)", "Share of this PC's packets Steam drops, 0 to 20. Leave at 0 to play normally.");
+        Developer(category, nameof(SimulatedLossPercent), 0, "Online test: simulated loss (%)", "Developer link simulation: packet loss, 0 to 20 percent. Leave at 0 to play normally.");
     }
 
     /// <summary>A developer's entry: hidden from settings screens, and written to the file only when not at its default.</summary>

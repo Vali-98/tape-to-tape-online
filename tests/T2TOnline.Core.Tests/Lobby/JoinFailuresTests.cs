@@ -95,7 +95,7 @@ public class JoinFailuresTests
     [InlineData(LobbyFailure.SteamWaiting, "Still waiting for Steam. Try again in a few seconds.", FailureButtons.TryAgainOrBack, FailureLanding.Title)]
     [InlineData(LobbyFailure.RestoredBackup, "A restored save needs a game restart first. Restart, then come back.", FailureButtons.Ok, FailureLanding.Title)]
     [InlineData(LobbyFailure.ScreenFailed, "Online couldn't open. Restart the game, and if it happens again, make a problem report in Settings > Online.", FailureButtons.None, FailureLanding.Stay)]
-    [InlineData(LobbyFailure.CreateFailed, "Couldn't create a lobby. Check Steam is online, then try again.", FailureButtons.TryAgainOrBack, FailureLanding.OnlineGroup)]
+    [InlineData(LobbyFailure.CreateFailed, "Couldn't host a game. Check that TCP port 27620 is available.", FailureButtons.TryAgainOrBack, FailureLanding.OnlineGroup)]
     [InlineData(LobbyFailure.FriendsUnchecked, "Steam couldn't check your friends list. Restart Steam and the game, then try again.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]
     [InlineData(LobbyFailure.HostFriendsUnchecked, "Alex's Steam couldn't check their friends list. Alex needs to restart Steam and the game.", FailureButtons.Ok, FailureLanding.JoinListSameRow)]
     [InlineData(LobbyFailure.RelayOnlyRefused, "Online is off: Steam wouldn't keep your connections relayed, so other players could see your IP address. To play online anyway, turn on Settings > Online > Direct Connections and restart the game; your address is then shared.", FailureButtons.Ok, FailureLanding.Title)]

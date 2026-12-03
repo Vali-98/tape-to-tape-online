@@ -25,7 +25,7 @@ using T2TOnline.Plugin.Streaming;
 
 namespace T2TOnline.Plugin.Online;
 
-// One session flow for every way in: the native rows, F7, Shift+F7, F1, Steam's invites and Join Game, +connect_lobby. LobbyFlow (Core) decides;
+// One session flow for the native direct-host/join screens and developer tools. LobbyFlow (Core) decides;
 // this runs its effects and tells it what the game is doing. A friend joins in two steps: in the lobby their device, saves and game stay theirs; at Start, BeginPlay
 // takes what following needs, and EndPlay gives it all back once their game is home, exactly once, on every path. The host keeps the board, the barrier and the game's own start
 // calls; everything that ends a game meets at the host's title load. The screens are a view (ILobbyScreens, null-safe): nothing here depends on one being up. Apart from what the
@@ -903,7 +903,7 @@ internal sealed partial class OnlineSession
         long now = Now;
         if (relinked)
         {
-            ModLog.Info($"Online: back in after the Steam session restarted, as Rewired player {friend.Welcome.Slot} again; the host resends what we may have missed.");
+            ModLog.Info($"Online: back in after the connection restarted, as Rewired player {friend.Welcome.Slot} again; the host resends what we may have missed.");
         }
         else if (returning)
         {
@@ -1068,7 +1068,7 @@ internal sealed partial class OnlineSession
             if (member != _self && !_pads.ContainsKey(member) && !_parked.ContainsKey(member) && !IsRefused(member) && !_leaving.IsLeaving(member, now) &&
                 _arriving.Add(member))
             {
-                ModLog.Info($"Lobby: {Tag(member)} is arriving (in the Steam lobby, no seat yet).");
+                ModLog.Info($"Lobby: {Tag(member)} is arriving (direct connection, no seat yet).");
             }
         }
 

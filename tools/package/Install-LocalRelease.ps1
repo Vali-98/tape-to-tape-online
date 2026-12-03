@@ -28,7 +28,7 @@ $stage = Join-Path $repo ('artifacts\install-' + [Guid]::NewGuid().ToString('N')
 New-Item -ItemType Directory -Path $stage | Out-Null
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
-    $expected = $names | ForEach-Object { 'Mods/T2TOnline/' + $_ }
+    $expected = $names | ForEach-Object { 'T2TOnline/' + $_ }
     if (Compare-Object ($expected | Sort-Object) (@($archive.Entries | ForEach-Object { $_.FullName.Replace('\','/') }) | Sort-Object)) {
         throw 'Unexpected package contents; installation refused.'
     }
@@ -51,7 +51,7 @@ foreach ($name in $names) {
 }
 foreach ($name in $names) {
     $target = Join-Path $mod $name
-    $source = Join-Path $stage ('Mods/T2TOnline/' + $name)
+    $source = Join-Path $stage ('T2TOnline/' + $name)
     New-Item -ItemType Directory -Force -Path (Split-Path $target -Parent) | Out-Null
     Copy-Item -LiteralPath $source -Destination $target -Force
     if ((Get-FileHash -LiteralPath $target).Hash -ne (Get-FileHash -LiteralPath $source).Hash) {

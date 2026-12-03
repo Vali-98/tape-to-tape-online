@@ -4,7 +4,7 @@
     ones in a release's zip.
 
 .DESCRIPTION
-    Core and Steam need no game files to build, so anyone can rebuild them from the tag a release was made from and
+    Core needs no game files to build, so anyone can rebuild it from the tag a release was made from and
     confirm the zip holds exactly that source's output: the DLLs and their PDBs must be identical. The plugin
     (T2TOnline.dll) compiles against the game's own interop assemblies, which only a machine with the game has, so it
     is not compared; it is listed as skipped. Release builds are deterministic (Directory.Build.props: Deterministic,
@@ -24,7 +24,7 @@
     Where the builds go (emptied first). Default: a new folder in the system temp folder, removed afterwards.
 
 .EXAMPLE
-    git checkout v0.12.2-beta; .\tools\package\Compare-ReleaseBuild.ps1 -Zip .\T2TOnline-0.12.2-beta.zip
+    git checkout v0.1.0; .\tools\package\Compare-ReleaseBuild.ps1 -Zip .\T2TOnline-0.1.0.zip
 #>
 [CmdletBinding()]
 param(
@@ -77,7 +77,7 @@ try {
     finally { $archive.Dispose() }
     Write-Host 'skip T2TOnline.dll and .pdb : the plugin compiles against the game''s own assemblies, so only a machine with the game can rebuild it'
     if ($failed -gt 0) { Write-Host "Compare-ReleaseBuild: $failed difference(s)"; exit 1 }
-    Write-Host 'Compare-ReleaseBuild: Core and Steam match the release byte for byte'
+    Write-Host 'Compare-ReleaseBuild: Core matches the release byte for byte'
 }
 finally {
     if ($ownWork -and (Test-Path -LiteralPath $work)) { Remove-Item -Recurse -Force -LiteralPath $work }

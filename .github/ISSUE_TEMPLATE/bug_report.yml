@@ -6,13 +6,13 @@ body:
     attributes:
       value: |
         Thanks for reporting. A problem report zip makes most problems findable: the field below says how to make one.
-        For a question about installing or playing, use [Discussions](https://github.com/Zhaeroth/tape-to-tape-online/discussions) instead.
+        For a question about installing or playing, use [Discussions](https://github.com/Vali-98/tape-to-tape-online/discussions) instead.
   - type: input
     id: version
     attributes:
       label: T2T Online version
       description: In the problem report's report.txt, and in the name of the zip you installed.
-      placeholder: for example 0.12.2 Beta
+      placeholder: for example 0.1.0
     validations:
       required: true
   - type: dropdown
@@ -65,7 +65,7 @@ body:
     attributes:
       label: Steps to reproduce
       placeholder: |
-        1. Host a lobby and invite one friend
+        1. Host a lobby and have a client join using its IP address
         2. Start a Quick Game
         3. ...
   - type: input

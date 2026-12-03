@@ -14,6 +14,7 @@ TestResults/
 # listings, logs, stream recordings, saves and save backups stay on the developer's PC.
 lib/game/
 /game/
+/docs/
 dumps/
 *.t2tstream
 *.t2tsnap

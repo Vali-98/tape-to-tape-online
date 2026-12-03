@@ -239,7 +239,7 @@ internal sealed partial class OnlineSession
             return;
         }
 
-        ModLog.Info("Online: hosting, as asked (whatever friends have open); creating a friends-only lobby.");
+        ModLog.Info("Online: starting a direct lobby.");
         BeginHost(route);
     }
 
@@ -1115,11 +1115,6 @@ internal sealed partial class OnlineSession
             ModLog.Info($"Online: {tag} is back: same {parked.Pad.Pad.Kind.ToLowerInvariant()}, Rewired player {parked.Pad.Pad.RewiredPlayerId}, game player {parked.Pad.GamePlayer}.");
             return;
         }
-
-        // Only the host's Steam friends get a seat (a friends-only lobby can still be entered by its id, or through a
-        // friend of a friend). When Steam can't tell, they're refused too (D134). Only the one-PC test's own friend
-        // (this same account) is exempt, also while the test runs.
-
 
         // Seats kept for friends who dropped count too (HostSession counts only friends in the session): a newcomer
         // mustn't take a dropped friend's player.

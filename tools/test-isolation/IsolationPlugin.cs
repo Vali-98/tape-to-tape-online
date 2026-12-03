@@ -5,7 +5,7 @@ using HarmonyLib;
 using MelonLoader;
 using MelonLoader.Utils;
 
-[assembly: MelonInfo(typeof(T2TTestIsolation.IsolationPlugin), "T2T Test Save Isolation", "1.0.0", "Local development")]
+[assembly: MelonInfo(typeof(T2TTestIsolation.IsolationPlugin), "T2T Test Save Isolation", "0.1.0", "Local development")]
 [assembly: MelonGame("Excellent Rectangle", "Tape to Tape")]
 [assembly: MelonPriority(-10000)]
 [assembly: HarmonyDontPatchAll]
